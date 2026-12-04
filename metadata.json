@@ -1,0 +1,8 @@
+{
+  "name": "Song Generator",
+  "description": "Classroom songwriting wizard with teacher gates, on-screen keyboard, free 30-second browser audio synthesis, optional Lyria AI generation, and Padlet sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

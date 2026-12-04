@@ -1,0 +1,341 @@
+import 'dotenv/config';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = 3000;
+
+const STEP_PASSWORDS: Record<number, string> = {
+  1: 'Bremen',
+  2: 'P3',
+  3: 'YMTCPS',
+  4: 'MrJames',
+  5: 'Create',
+};
+
+function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    ...(apiVersion ? { apiVersion } : {}),
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function formatGeminiError(err: unknown): { status: number; message: string; needsPaidKey: boolean } {
+  const raw = err instanceof Error ? err.message : String(err);
+  const lower = raw.toLowerCase();
+  if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
+    return {
+      status: 429,
+      message:
+        'Live AI music generation requires a paid Gemini API key with Lyria quota (Settings > Secrets). Switch Test Mode ON for free instant browser audio.',
+      needsPaidKey: true,
+    };
+  }
+  if (lower.includes('403') || lower.includes('permission_denied') || lower.includes('api_key_invalid') || lower.includes('400')) {
+    return {
+      status: 403,
+      message:
+        'Please check your Gemini API key in Settings > Secrets, or switch Test Mode ON to generate free 30-second audio in your browser.',
+      needsPaidKey: true,
+    };
+  }
+  if (lower.includes('404') || lower.includes('not_found')) {
+    return {
+      status: 404,
+      message: `Lyria model not available for this API key or endpoint (${raw}). Check Settings > Secrets or use Test Mode.`,
+      needsPaidKey: true,
+    };
+  }
+  return {
+    status: 500,
+    message: `Could not generate AI audio: ${raw}`,
+    needsPaidKey: false,
+  };
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '2mb' }));
+
+  app.post('/api/verify-password', (req, res) => {
+    const step = Number(req.body?.step);
+    const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    const expected = STEP_PASSWORDS[step];
+
+    if (!expected) {
+      res.status(400).json({ ok: false, error: 'Invalid step.' });
+      return;
+    }
+
+    if (password === expected) {
+      res.json({ ok: true });
+      return;
+    }
+
+    res.status(401).json({ ok: false, error: 'Incorrect password! Check capital and small letters.' });
+  });
+
+  app.post('/api/generate-lyrics', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(400).json({
+        error: 'No Gemini API key configured in Settings > Secrets. Use Test Mode for free offline template lyrics.',
+      });
+      return;
+    }
+
+    const {
+      mode = 'draft',
+      currentLyrics = '',
+      studentClass = '3A',
+      groupName = 'Our Group',
+      groupMembers = 'Awesome Students',
+      songTitle = 'Untitled Song',
+      character = 'Dog',
+      setting = 'On the Road to Bremen',
+      feeling = 'Happy',
+      genre = 'pop',
+      tempo = 'medium',
+      vocalStyle = 'Kids Choir',
+      instruments = [],
+      action = 'singing',
+      adjective = 'brave',
+      detail = 'having fun',
+      storyHook = 'Together we are stronger!',
+    } = req.body ?? {};
+
+    const instrumentText = Array.isArray(instruments) && instruments.length > 0
+      ? instruments.join(', ')
+      : 'piano and drums';
+
+    try {
+      const systemInstruction = [
+        'You are an award-winning children’s songwriter helping Hong Kong Primary 3 students (ages 8-9) write fun, singable English songs about The Town Musicians of Bremen.',
+        'Rules you must ALWAYS follow:',
+        '1. Use clear, joyful P3-level English vocabulary that 8-year-olds can easily read and sing.',
+        '2. Every line MUST have natural musical meter (6 to 9 syllables / 5 to 8 words per line).',
+        '3. Use strong, exact end-rhymes (AABB or ABCB) in both the Verse and Chorus — never forced or awkward rhymes.',
+        '4. Match the emotional tone, setting, tempo, and genre groove.',
+        '5. Follow the exact output format with NO markdown fences, NO bullet points, and NO commentary.',
+      ].join('\n');
+
+      const taskInstructions =
+        mode === 'polish' && typeof currentLyrics === 'string' && currentLyrics.trim().length > 10
+          ? [
+              `Improve and polish the student group's draft lyrics below so the rhythm, meter, and rhymes flow naturally for singing, while keeping all of their ideas, character, and special message.`,
+              `Keep these exact header lines at the top:`,
+              `Song Title: ${songTitle}`,
+              `Class: ${studentClass}`,
+              `Group: ${groupName}`,
+              `Members: ${groupMembers}`,
+              ``,
+              `Student draft to polish:`,
+              currentLyrics.trim(),
+              ``,
+              `Return ONLY the improved song formatted strictly with:`,
+              `Song Title: ${songTitle}`,
+              `Class: ${studentClass}`,
+              `Group: ${groupName}`,
+              `Members: ${groupMembers}`,
+              ``,
+              `[Verse]`,
+              `(4 rhyming, rhythmic lines)`,
+              ``,
+              `[Chorus]`,
+              `(4 super catchy rhyming lines including the hook "${storyHook}")`,
+              ``,
+              `[Outro]`,
+              `(2 short joyful ending lines)`,
+            ].join('\n')
+          : [
+              `Write catchy, original song lyrics using ALL of these student choices:`,
+              `- Song Title: ${songTitle}`,
+              `- Character: ${adjective} ${character}`,
+              `- Story Setting: ${setting}`,
+              `- Mood / Feeling: ${feeling}`,
+              `- Genre & Pace: ${genre} (${tempo} speed)`,
+              `- Instruments: ${instrumentText}`,
+              `- Singing Style: ${vocalStyle}`,
+              `- Key Action: ${action}`,
+              `- Favourite Thing to Do: ${detail}`,
+              `- Special Chorus Hook / Message: ${storyHook}`,
+              ``,
+              `Format strictly as:`,
+              `Song Title: ${songTitle}`,
+              `Class: ${studentClass}`,
+              `Group: ${groupName}`,
+              `Members: ${groupMembers}`,
+              ``,
+              `[Verse]`,
+              `(4 rhythmic rhyming lines setting the scene and favourite thing)`,
+              ``,
+              `[Chorus]`,
+              `(4 super catchy rhyming lines with the genre vibe, action, and special hook)`,
+              ``,
+              `[Outro]`,
+              `(2 short punchy sing-along lines mentioning the music/instruments)`,
+            ].join('\n');
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: taskInstructions,
+        config: {
+          systemInstruction,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+
+      const lyrics = (response.text ?? '').trim();
+      if (!lyrics) {
+        res.status(502).json({ error: 'Model returned empty lyrics.' });
+        return;
+      }
+      res.json({ lyrics });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      res.status(formatted.status).json({ error: formatted.message, needsPaidKey: formatted.needsPaidKey });
+    }
+  });
+
+  app.post('/api/generate-song', async (req, res) => {
+    const aiBeta = getGeminiClient('v1beta');
+    if (!aiBeta) {
+      res.status(400).json({
+        error:
+          'No Gemini API key found in Settings > Secrets. Turn Test Mode ON in the top bar for free 30-second browser audio!',
+        needsPaidKey: true,
+      });
+      return;
+    }
+
+    const musicPrompt: string = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const rawLyrics: string = typeof req.body?.lyrics === 'string' ? req.body.lyrics.trim() : '';
+    const vocalStyle: string = typeof req.body?.vocalStyle === 'string' ? req.body.vocalStyle.trim() : '';
+
+    if (!musicPrompt) {
+      res.status(400).json({ error: 'Music prompt is required.' });
+      return;
+    }
+
+    // Strip metadata header lines so Lyria never tries to sing "Class: 3A" or "Members: ..."
+    const cleanLyrics = rawLyrics
+      .split('\n')
+      .filter((line: string) => !/^(Song Title|Class|Group|Members):/i.test(line.trim()))
+      .join('\n')
+      .trim();
+
+    const isInstrumental = vocalStyle.toLowerCase() === 'instrumental';
+    const fullPrompt = [
+      `Create a polished 30-second child-friendly primary school song with strong melody, tight rhythm, and clear production.`,
+      `Musical Direction & Instruments: ${musicPrompt}`,
+      isInstrumental
+        ? `Arrangement: Purely instrumental track — NO singing or spoken vocals.`
+        : cleanLyrics
+        ? `Lyrics to sing clearly with catchy melody:\n${cleanLyrics}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const streamLyria = async (client: GoogleGenAI) => {
+      const responseStream = await client.models.generateContentStream({
+        model: 'lyria-3-clip-preview',
+        contents: fullPrompt,
+      });
+
+      const audioChunks: Buffer[] = [];
+      let generatedText = '';
+      let mimeType = 'audio/mpeg';
+
+      for await (const chunk of responseStream) {
+        const parts = chunk.candidates?.[0]?.content?.parts;
+        if (!parts) continue;
+        for (const part of parts) {
+          if (part.inlineData?.data) {
+            if (audioChunks.length === 0 && part.inlineData.mimeType) {
+              mimeType = part.inlineData.mimeType;
+            }
+            audioChunks.push(Buffer.from(part.inlineData.data, 'base64'));
+          }
+          if (part.text) {
+            generatedText += part.text;
+          }
+        }
+      }
+
+      return { audioChunks, generatedText, mimeType };
+    };
+
+    try {
+      let result;
+      try {
+        result = await streamLyria(aiBeta);
+      } catch (betaErr) {
+        const raw = betaErr instanceof Error ? betaErr.message : String(betaErr);
+        const isNotFound = raw.includes('404') || raw.toLowerCase().includes('not_found');
+        const aiAlpha = isNotFound ? getGeminiClient('v1alpha') : null;
+        if (!aiAlpha) {
+          throw betaErr;
+        }
+        result = await streamLyria(aiAlpha);
+      }
+
+      const { audioChunks, generatedText, mimeType } = result;
+      if (audioChunks.length === 0) {
+        res.status(502).json({ error: 'Lyria did not return any audio data. Try simplifying the prompt or switching to Test Mode.' });
+        return;
+      }
+
+      const audioBase64 = Buffer.concat(audioChunks).toString('base64');
+      res.json({
+        audioDataUrl: `data:${mimeType};base64,${audioBase64}`,
+        mimeType,
+        generatedText: generatedText.trim(),
+      });
+    } catch (err) {
+      const formatted = formatGeminiError(err);
+      res.status(formatted.status).json({ error: formatted.message, needsPaidKey: formatted.needsPaidKey });
+    }
+  });
+
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      const indexFile = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+      } else {
+        res.status(404).send('Build output not found. Run npm run build first.');
+      }
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Song Generator server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

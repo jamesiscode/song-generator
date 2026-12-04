@@ -1,0 +1,294 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jamesiscairns@gmail.com' ||
+        request.auth.token.email == 'james@ymtcps.edu.hk' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidInstrumentList(list) {
+      return list is list &&
+        list.size() <= 3 &&
+        list.hasOnly([
+          'piano',
+          'acoustic guitar',
+          'electric guitar',
+          'drums',
+          'violin',
+          'flute',
+          'ukulele',
+          'synthesizer',
+          'trumpet',
+          'xylophone',
+          'bass guitar',
+          'tambourine'
+        ]);
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email']) &&
+        data.keys().hasOnly(['email']) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 200;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+        'studentClass',
+        'groupName',
+        'groupMembers',
+        'songTitle',
+        'lyrics',
+        'aiPrompt',
+        'character',
+        'feeling',
+        'genre',
+        'instruments',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'draftCount',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'studentClass',
+        'groupName',
+        'groupMembers',
+        'songTitle',
+        'lyrics',
+        'aiPrompt',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'draftCount',
+        'createdAt'
+      ]) &&
+      data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
+      data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+      data.groupMembers is string && data.groupMembers.size() >= 1 && data.groupMembers.size() <= 200 &&
+      data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 120 &&
+      data.lyrics is string && data.lyrics.size() >= 1 && data.lyrics.size() <= 5000 &&
+      data.aiPrompt is string && data.aiPrompt.size() >= 1 && data.aiPrompt.size() <= 1500 &&
+      data.character is string && data.character.size() >= 1 && data.character.size() <= 40 &&
+      (!('setting' in data) || (data.setting is string && data.setting.size() >= 1 && data.setting.size() <= 60)) &&
+      data.feeling is string && data.feeling.size() >= 1 && data.feeling.size() <= 40 &&
+      data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+      (!('tempo' in data) || (data.tempo is string && data.tempo.size() >= 1 && data.tempo.size() <= 20)) &&
+      (!('vocalStyle' in data) || (data.vocalStyle is string && data.vocalStyle.size() >= 1 && data.vocalStyle.size() <= 40)) &&
+      isValidInstrumentList(data.instruments) &&
+      data.audioSource in ['browser-test', 'lyria-ai'] &&
+      data.audioMimeType is string && data.audioMimeType.size() >= 6 && data.audioMimeType.size() <= 60 &&
+      data.audioMimeType.matches('^audio/.*') &&
+      data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20 &&
+      data.draftCount is int && data.draftCount >= 1 && data.draftCount <= 3;
+    }
+
+    function isValidAudioChunk(data, submissionId) {
+      return data.keys().hasAll([
+        'submissionId',
+        'chunkIndex',
+        'data',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'submissionId',
+        'chunkIndex',
+        'data',
+        'createdAt'
+      ]) &&
+      isValidId(data.submissionId) &&
+      data.submissionId == submissionId &&
+      data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 20 &&
+      data.data is string && data.data.size() >= 1 && data.data.size() <= 500000;
+    }
+
+    function isValidLiveSession(data, sessionId) {
+      return data.keys().hasAll([
+        'sessionId',
+        'studentClass',
+        'groupName',
+        'groupMembers',
+        'currentStep',
+        'unlockedStep',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'songTitle',
+        'lyricsPreview',
+        'promptPreview',
+        'audioGenerated',
+        'savedToVault',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'sessionId',
+        'studentClass',
+        'groupName',
+        'groupMembers',
+        'groupSize',
+        'activeTurn',
+        'currentStep',
+        'unlockedStep',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'songTitle',
+        'lyricsPreview',
+        'promptPreview',
+        'audioGenerated',
+        'savedToVault',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.sessionId) &&
+      data.sessionId == sessionId &&
+      data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
+      data.groupName is string && data.groupName.size() <= 80 &&
+      data.groupMembers is string && data.groupMembers.size() <= 200 &&
+      (!('groupSize' in data) || (data.groupSize is int && data.groupSize >= 1 && data.groupSize <= 6)) &&
+      (!('activeTurn' in data) || (data.activeTurn is string && data.activeTurn.size() <= 60)) &&
+      data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 7 &&
+      data.unlockedStep is int && data.unlockedStep >= 1 && data.unlockedStep <= 7 &&
+      data.character is string && data.character.size() >= 1 && data.character.size() <= 40 &&
+      data.setting is string && data.setting.size() >= 1 && data.setting.size() <= 60 &&
+      data.feeling is string && data.feeling.size() >= 1 && data.feeling.size() <= 40 &&
+      data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+      data.tempo is string && data.tempo.size() >= 1 && data.tempo.size() <= 20 &&
+      data.vocalStyle is string && data.vocalStyle.size() >= 1 && data.vocalStyle.size() <= 40 &&
+      isValidInstrumentList(data.instruments) &&
+      data.songTitle is string && data.songTitle.size() <= 120 &&
+      data.lyricsPreview is string && data.lyricsPreview.size() <= 5000 &&
+      data.promptPreview is string && data.promptPreview.size() <= 1500 &&
+      data.audioGenerated is bool &&
+      data.savedToVault is bool;
+    }
+
+    // Teacher admin records
+    match /admins/{userId} {
+      allow get: if isAdmin() || (isVerifiedUser() && request.auth.uid == userId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(userId) && isValidAdmin(incoming());
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Real-time student tablet progress for Teacher Live Monitor
+    match /liveSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+        isValidLiveSession(incoming(), sessionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId) &&
+        isValidLiveSession(incoming(), sessionId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentClass',
+          'groupName',
+          'groupMembers',
+          'groupSize',
+          'activeTurn',
+          'currentStep',
+          'unlockedStep',
+          'character',
+          'setting',
+          'feeling',
+          'genre',
+          'tempo',
+          'vocalStyle',
+          'instruments',
+          'songTitle',
+          'lyricsPreview',
+          'promptPreview',
+          'audioGenerated',
+          'savedToVault',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // Student final song metadata + atomic chunked audio subcollection
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) &&
+        isValidSubmission(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(submissionId) &&
+        isAdmin() &&
+        isValidSubmission(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentClass',
+          'groupName',
+          'groupMembers',
+          'songTitle',
+          'lyrics',
+          'aiPrompt'
+        ]);
+      allow delete: if isValidId(submissionId) && isAdmin();
+
+      match /audioChunks/{chunkId} {
+        allow get: if isValidId(submissionId) && isValidId(chunkId) && isAdmin();
+        allow list: if isAdmin();
+        allow create: if isValidId(submissionId) &&
+          isValidId(chunkId) &&
+          isValidAudioChunk(incoming(), submissionId) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/submissions/$(submissionId)) &&
+          incoming().chunkIndex < getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.chunkCount;
+        allow update: if false;
+        allow delete: if isValidId(submissionId) && isValidId(chunkId) && isAdmin();
+      }
+    }
+  }
+}

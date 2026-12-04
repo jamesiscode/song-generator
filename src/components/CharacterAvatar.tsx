@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import studioHeroBremen from '../assets/images/studio_hero_bremen_1796377435148.jpg';
+import charDonkey from '../assets/images/char_donkey_1796377436352.jpg';
+import charDog from '../assets/images/char_dog_1796377434376.jpg';
+import charCat from '../assets/images/char_cat_1796377434967.jpg';
+import charRooster from '../assets/images/char_rooster_1796377435670.jpg';
+
+export const STUDIO_HERO_IMAGE = studioHeroBremen;
+
+const CHARACTER_IMAGES: Record<string, string> = {
+  Donkey: charDonkey,
+  Dog: charDog,
+  Cat: charCat,
+  Rooster: charRooster,
+  'Bremen Band': studioHeroBremen,
+};
+
+interface CharacterVisualProps {
+  character: string;
+  className?: string;
+}
+
+export const CharacterAvatar: React.FC<CharacterVisualProps> = ({ character, className = 'w-14 h-14' }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const src = CHARACTER_IMAGES[character];
+
+  if (src && !imgFailed) {
+    return (
+      <div className={`${className} rounded-xl overflow-hidden bg-amber-50/70 border border-slate-200/80 shrink-0`}>
+        <img
+          src={src}
+          alt={character}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      </div>
+    );
+  }
+
+  // Bespoke inline SVG fallback / editorial portraits for secondary story characters
+  const accent =
+    character === 'Robber'
+      ? { bg: 'bg-slate-900', fg: '#F8FAFC', sub: '#F59E0B' }
+      : character === 'Farmer'
+      ? { bg: 'bg-amber-100', fg: '#78350F', sub: '#059669' }
+      : character === 'Master'
+      ? { bg: 'bg-sky-100', fg: '#0C4A6E', sub: '#0284C7' }
+      : { bg: 'bg-rose-100', fg: '#881337', sub: '#E11D48' };
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`${className} rounded-xl ${accent.bg} border border-slate-200/80 flex items-center justify-center shrink-0`}
+    >
+      <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none">
+        <circle cx="24" cy="18" r="8" fill={accent.fg} opacity="0.9" />
+        <path d="M10 40c0-7.732 6.268-14 14-14s14 6.268 14 14" fill={accent.sub} opacity="0.85" />
+        {character === 'Robber' && (
+          <rect x="15" y="14" width="18" height="5" rx="2.5" fill={accent.sub} />
+        )}
+        {character === 'Farmer' && (
+          <path d="M12 13h24l-4-6H16l-4 6z" fill={accent.sub} />
+        )}
+      </svg>
+    </div>
+  );
+};

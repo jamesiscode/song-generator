@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Songwriting Wizard</title>
+  <style>
+    body { font-family: 'Comic Sans MS', 'Segoe UI', Tahoma, sans-serif; padding: 20px; max-width: 720px; margin: auto; background: #f0fdf4; color: #1f2937; }
+    .step { display: none; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); border: 3px solid #bbf7d0; }
+    .step.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    h2 { margin-top: 0; color: #16a34a; text-align: center; font-size: 24px; }
+    h3 { color: #0284c7; margin-bottom: 5px; }
+    .progress-badge { text-align: center; font-size: 14px; font-weight: bold; color: #15803d; background: #dcfce7; padding: 6px 12px; border-radius: 20px; display: inline-block; margin-bottom: 15px; }
+    label { display: block; margin-top: 15px; font-weight: bold; font-size: 16px; color: #374151; }
+    select, input[type="text"], button { margin-top: 8px; padding: 12px; width: 100%; box-sizing: border-box; border-radius: 8px; border: 2px solid #d1d5db; font-size: 16px; font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2); }
+    
+    /* Password Gate Box */
+    .password-box { background: #fef9c3; border: 2px dashed #eab308; padding: 15px; border-radius: 10px; margin-top: 25px; }
+    .password-box label { margin-top: 0; color: #854d0e; }
+    .pw-error { color: #dc2626; font-weight: bold; font-size: 14px; margin-top: 8px; display: none; }
+
+    /* Instrument Checkboxes */
+    .checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; background: #f3f4f6; padding: 15px; border-radius: 8px; border: 1px solid #d1d5db; }
+    .checkbox-item { display: flex; align-items: center; font-size: 16px; cursor: pointer; font-weight: normal; margin-top: 0; }
+    .checkbox-item input { margin-right: 10px; width: 20px; height: 20px; cursor: pointer; }
+    .instrument-warning { color: #dc2626; font-size: 14px; font-weight: bold; display: none; margin-top: 5px; }
+
+    button { background: #22c55e; color: white; border: none; cursor: pointer; font-weight: bold; margin-top: 20px; font-size: 18px; transition: background 0.2s; }
+    button:hover { background: #16a34a; }
+    .shuffle-btn { background: #f59e0b; margin-top: 10px; font-size: 16px; padding: 11px; }
+    .shuffle-btn:hover { background: #d97706; }
+    .copy-btn { background: #38bdf8; margin-top: 20px; margin-bottom: 20px; font-size: 18px; padding: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .copy-btn:hover { background: #0284c7; }
+    .padlet-btn { background: #db2777; font-size: 20px; padding: 15px; }
+    .padlet-btn:hover { background: #be185d; }
+
+    textarea { width: 100%; margin-top: 5px; padding: 15px; box-sizing: border-box; border: 2px solid #d1d5db; border-radius: 8px; font-size: 18px; font-family: inherit; resize: vertical; }
+    textarea.lyrics-box { height: 280px; }
+    textarea.prompt-box { height: 120px; border-color: #38bdf8; }
+    
+    pre { background: #f3f4f6; padding: 20px; white-space: pre-wrap; font-family: inherit; border-radius: 8px; border: 2px solid #e5e7eb; font-size: 18px; line-height: 1.5; margin-bottom: 5px; }
+    .prompt-display { background: #e0f2fe; border-color: #7dd3fc; }
+    .submit-box { background: #fdf2f8; padding: 20px; border-radius: 8px; margin-top: 30px; border: 2px dashed #f472b6; text-align: center; }
+    
+    /* Shared Virtual Keyboard */
+    .keyboard-wrapper { margin-top: 20px; background: #e5e7eb; padding: 12px; border-radius: 12px; border: 2px solid #d1d5db; }
+    .keyboard-hint { text-align: center; font-size: 13px; color: #4b5563; margin-bottom: 8px; font-weight: bold; }
+    .keyboard { display: flex; flex-direction: column; gap: 6px; }
+    .keyboard-row { display: flex; justify-content: center; gap: 5px; }
+    .key { background: white; border: 1px solid #d1d5db; border-radius: 6px; padding: 11px 6px; font-size: 17px; font-weight: bold; cursor: pointer; flex: 1; text-align: center; user-select: none; box-shadow: 0 2px 0 #9ca3af; }
+    .key:active { transform: translateY(2px); box-shadow: none; }
+    .key.special { background: #d1d5db; flex: 1.6; font-size: 15px; }
+    .key.shift-active { background: #3b82f6; color: white; border-color: #2563eb; }
+    .key.space { flex: 5; }
+  </style>
+</head>
+<body>
+
+  <!-- STEP 1: Questions 1a, 1b & 2 + Password 'Bremen' -->
+  <div id="step1" class="step active">
+    <div style="text-align: center;"><span class="progress-badge">Part 1 of 5</span></div>
+    <h2>🎵 Create Your Song 🎵</h2>
+
+    <label>1a. Which class are you in?</label>
+    <select id="student-class">
+      <option value="3A">3A</option>
+      <option value="3B">3B</option>
+      <option value="3C">3C</option>
+      <option value="3D">3D</option>
+      <option value="3E">3E</option>
+    </select>
+
+    <label>1b. What group are you in?</label>
+    <input type="text" id="group-name" placeholder="e.g. Group 1, Group A">
+
+    <label>2. What are the names of your group members?</label>
+    <input type="text" id="group-members" placeholder="e.g. Alice, Bob, Charlie">
+
+    <div class="password-box">
+      <label>🔒 Teacher Password (Part 1):</label>
+      <input type="text" id="pw1" placeholder="Enter password to continue..." autocomplete="off">
+      <div id="err1" class="pw-error">❌ Incorrect password! Check capital and small letters.</div>
+      <button onclick="checkPassword('pw1', 'Bremen', 'err1', 'step1', 'step2', 'pw2')">Unlock Part 2 ➔</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Questions 3 & 4 + Password 'P3' -->
+  <div id="step2" class="step">
+    <div style="text-align: center;"><span class="progress-badge">Part 2 of 5</span></div>
+    <h2>🎵 Character & Mood 🎵</h2>
+
+    <label>3. Which character do you want to write a song about?</label>
+    <select id="character" onchange="updateCharacterLabel()">
+      <option value="Dog">Dog</option>
+      <option value="Cat">Cat</option>
+      <option value="Rooster">Rooster</option>
+      <option value="Donkey">Donkey</option>
+      <option value="Farmer">Farmer</option>
+      <option value="Mistress">Mistress</option>
+      <option value="Master">Master</option>
+      <option value="Robber">Robber</option>
+    </select>
+    
+    <label>4. How do you want people to feel when listening?</label>
+    <select id="feeling">
+      <option value="Happy">Happy 😊</option>
+      <option value="Joyful">Joyful ✨</option>
+      <option value="Scared">Scared 👻</option>
+      <option value="Angry">Angry 😡</option>
+      <option value="Surprised">Surprised 😲</option>
+      <option value="Sad">Sad 😢</option>
+      <option value="Funny">Funny 😂</option>
+    </select>
+
+    <div class="password-box">
+      <label>🔒 Teacher Password (Part 2):</label>
+      <input type="text" id="pw2" placeholder="Enter password to continue..." autocomplete="off">
+      <div id="err2" class="pw-error">❌ Incorrect password! Check capital and small letters.</div>
+      <button onclick="checkPassword('pw2', 'P3', 'err2', 'step2', 'step3', 'pw3')">Unlock Part 3 ➔</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Questions 5 & 6 + Password 'YMTCPS' -->
+  <div id="step3" class="step">
+    <div style="text-align: center;"><span class="progress-badge">Part 3 of 5</span></div>
+    <h2>🎵 Instruments & Style 🎵</h2>
+
+    <label>5. Select up to 3 instruments for your song:</label>
+    <div id="instrument-warning" class="instrument-warning">You can only select a maximum of 3 instruments!</div>
+    <div class="checkbox-grid" id="instruments-container">
+      <label class="checkbox-item"><input type="checkbox" value="piano" onchange="checkInstrumentLimit(this)"> Piano</label>
+      <label class="checkbox-item"><input type="checkbox" value="acoustic guitar" onchange="checkInstrumentLimit(this)"> Acoustic Guitar</label>
+      <label class="checkbox-item"><input type="checkbox" value="electric guitar" onchange="checkInstrumentLimit(this)"> Electric Guitar</label>
+      <label class="checkbox-item"><input type="checkbox" value="drums" onchange="checkInstrumentLimit(this)"> Drums</label>
+      <label class="checkbox-item"><input type="checkbox" value="violin" onchange="checkInstrumentLimit(this)"> Violin</label>
+      <label class="checkbox-item"><input type="checkbox" value="flute" onchange="checkInstrumentLimit(this)"> Flute</label>
+      <label class="checkbox-item"><input type="checkbox" value="ukulele" onchange="checkInstrumentLimit(this)"> Ukulele</label>
+      <label class="checkbox-item"><input type="checkbox" value="synthesizer" onchange="checkInstrumentLimit(this)"> Synthesizer</label>
+    </div>
+
+    <label>6. Select the Musical Genre:</label>
+    <select id="genre">
+      <option value="pop">Pop</option>
+      <option value="Canto Pop">Canto Pop</option>
+      <option value="K-Pop">K-Pop</option>
+      <option value="Disney style">Disney Style</option>
+      <option value="rock">Rock</option>
+      <option value="country">Country</option>
+      <option value="nursery rhyme">Nursery Rhyme</option>
+      <option value="electronic dance">Electronic Dance (EDM)</option>
+    </select>
+
+    <div class="password-box">
+      <label>🔒 Teacher Password (Part 3):</label>
+      <input type="text" id="pw3" placeholder="Enter password to continue..." autocomplete="off">
+      <div id="err3" class="pw-error">❌ Incorrect password! Check capital and small letters.</div>
+      <button onclick="checkPassword('pw3', 'YMTCPS', 'err3', 'step3', 'step4', 'pw4')">Unlock Part 4 ➔</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Questions 7 & 8 (Story-Themed Verbs & Adjectives) + Password 'MrJames' -->
+  <div id="step4" class="step">
+    <div style="text-align: center;"><span class="progress-badge">Part 4 of 5</span></div>
+    <h2>🎵 Actions & Descriptions 🎵</h2>
+
+    <label>7. Choose an action word (verb):</label>
+    <select id="action">
+      <option value="braying">Braying (like a donkey)</option>
+      <option value="barking">Barking (like a dog)</option>
+      <option value="meowing">Meowing (like a cat)</option>
+      <option value="crowing">Crowing (like a rooster)</option>
+      <option value="singing">Singing</option>
+      <option value="marching">Marching</option>
+      <option value="walking">Walking</option>
+      <option value="creeping">Creeping</option>
+      <option value="peeping">Peeping</option>
+      <option value="feasting">Feasting</option>
+      <option value="scratching">Scratching</option>
+      <option value="biting">Biting</option>
+      <option value="kicking">Kicking</option>
+      <option value="pecking">Pecking</option>
+      <option value="scaring">Scaring</option>
+      <option value="running">Running</option>
+      <option value="jumping">Jumping</option>
+      <option value="dancing">Dancing</option>
+      <option value="playing">Playing</option>
+      <option value="laughing">Laughing</option>
+    </select>
+    
+    <label>8. Choose a describing word (adjective):</label>
+    <select id="adjective">
+      <option value="brave">Brave</option>
+      <option value="musical">Musical</option>
+      <option value="clever">Clever</option>
+      <option value="old">Old</option>
+      <option value="weary">Weary</option>
+      <option value="hungry">Hungry</option>
+      <option value="loud">Loud</option>
+      <option value="noisy">Noisy</option>
+      <option value="friendly">Friendly</option>
+      <option value="sneaky">Sneaky</option>
+      <option value="greedy">Greedy</option>
+      <option value="frightened">Frightened</option>
+      <option value="fierce">Fierce</option>
+      <option value="silly">Silly</option>
+      <option value="energetic">Energetic</option>
+      <option value="cheeky">Cheeky</option>
+      <option value="colourful">Colourful</option>
+      <option value="cheerful">Cheerful</option>
+    </select>
+
+    <div class="password-box">
+      <label>🔒 Teacher Password (Part 4):</label>
+      <input type="text" id="pw4" placeholder="Enter password to continue..." autocomplete="off">
+      <div id="err4" class="pw-error">❌ Incorrect password! Check capital and small letters.</div>
+      <button onclick="checkPassword('pw4', 'MrJames', 'err4', 'step4', 'step5', 'detail')">Unlock Part 5 ➔</button>
+    </div>
+  </div>
+
+  <!-- STEP 5: Questions 9 & 10 + Password 'Create' -->
+  <div id="step5" class="step">
+    <div style="text-align: center;"><span class="progress-badge">Part 5 of 5</span></div>
+    <h2>🎵 Final Details 🎵</h2>
+
+    <label id="q9-label">9. What is the dog's favourite thing to do?</label>
+    <input type="text" id="detail" placeholder="e.g. eating apples, sleeping all day">
+    
+    <label>10. What is the Title of your song?</label>
+    <input type="text" id="song-title" placeholder="e.g. The Brave Little Dog">
+
+    <div class="password-box">
+      <label>🔒 Teacher Password (Final Step):</label>
+      <input type="text" id="pw5" placeholder="Enter password to create song..." autocomplete="off">
+      <div id="err5" class="pw-error">❌ Incorrect password! Check capital and small letters.</div>
+      <button onclick="verifyAndGenerate()">Create Song & Prompt! ➔</button>
+    </div>
+  </div>
+
+  <!-- STEP 6: Edit Screen (Lyrics above AI Prompt) -->
+  <div id="step6" class="step">
+    <h2>✏️ Edit Your Masterpiece ✏️</h2>
+    <p style="text-align: center; color: #4b5563; font-size: 14px;">Click the box you want to edit, or click the orange button to try a different lyric style!</p>
+    
+    <label style="color: #16a34a;">🎵 Your Lyrics:</label>
+    <textarea id="edit-lyrics" class="lyrics-box"></textarea>
+    <button type="button" class="shuffle-btn" onclick="shuffleLyricsOnly()">🎲 Try Different Lyrics</button>
+
+    <label style="color: #0284c7; margin-top: 20px;">🤖 AI Music Generator Prompt:</label>
+    <textarea id="edit-prompt" class="prompt-box"></textarea>
+    
+    <button onclick="finishLyrics()">Finished Editing! ➔</button>
+  </div>
+
+  <!-- STEP 7: Final Lyrics & Padlet Box (Lyrics above AI Prompt) -->
+  <div id="step7" class="step">
+    <h2>🎉 Your Final Song 🎉</h2>
+    
+    <h3 style="color: #16a34a;">🎵 Lyrics:</h3>
+    <pre id="final-lyrics-display"></pre>
+
+    <h3>🤖 AI Prompt:</h3>
+    <pre id="final-prompt-display" class="prompt-display"></pre>
+    
+    <button id="copy-btn" class="copy-btn" onclick="copyAll()">📋 Copy BOTH Lyrics & Prompt</button>
+
+    <div class="submit-box">
+      <h3 style="margin-top: 0; color: #be185d;">Share Your Work!</h3>
+      <p style="color: #374151;">Now that you have copied your lyrics and prompt, click below to paste them onto our Padlet wall.</p>
+      <button class="padlet-btn" onclick="window.open('https://padlet.com/ymtcps/bremen', '_blank')">🚀 Open Padlet</button>
+    </div>
+  </div>
+
+  <!-- SHARED ON-SCREEN KEYBOARD (Visible on Steps 1 to 6) -->
+  <div class="keyboard-wrapper" id="keyboard-container">
+    <div class="keyboard-hint">⌨️ Click any typing box above, then use this keyboard:</div>
+    <div class="keyboard" id="keyboard">
+      <div class="keyboard-row">
+        <div class="key char">1</div><div class="key char">2</div><div class="key char">3</div><div class="key char">4</div><div class="key char">5</div><div class="key char">6</div><div class="key char">7</div><div class="key char">8</div><div class="key char">9</div><div class="key char">0</div>
+      </div>
+      <div class="keyboard-row">
+        <div class="key letter">q</div><div class="key letter">w</div><div class="key letter">e</div><div class="key letter">r</div><div class="key letter">t</div><div class="key letter">y</div><div class="key letter">u</div><div class="key letter">i</div><div class="key letter">o</div><div class="key letter">p</div>
+      </div>
+      <div class="keyboard-row">
+        <div class="key letter">a</div><div class="key letter">s</div><div class="key letter">d</div><div class="key letter">f</div><div class="key letter">g</div><div class="key letter">h</div><div class="key letter">j</div><div class="key letter">k</div><div class="key letter">l</div>
+      </div>
+      <div class="keyboard-row">
+        <div class="key special" id="key-shift">Shift</div><div class="key letter">z</div><div class="key letter">x</div><div class="key letter">c</div><div class="key letter">v</div><div class="key letter">b</div><div class="key letter">n</div><div class="key letter">m</div><div class="key special" id="key-backspace">Del</div>
+      </div>
+      <div class="keyboard-row">
+        <div class="key char">,</div>
+        <div class="key char">.</div>
+        <div class="key space" id="key-space">Space</div>
+        <div class="key special" id="key-enter">Enter</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Random Selection Helper (avoids repeating the exact same index twice in a row) ---
+    let lastVerseIdx = -1;
+    let lastChorusIdx = -1;
+
+    function pickRandom(arr, excludeIdx = -1) {
+      if (arr.length <= 1) return { item: arr[0], index: 0 };
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * arr.length);
+      } while (idx === excludeIdx);
+      return { item: arr[idx], index: idx };
+    }
+
+    // --- Grammar Helper: Automatically chooses 'a' or 'an' ---
+    function withArticle(phrase, capitalize = false) {
+      const firstLetter = phrase.trim().charAt(0).toLowerCase();
+      const isVowel = ['a', 'e', 'i', 'o', 'u'].includes(firstLetter);
+      const article = isVowel ? (capitalize ? 'An' : 'an') : (capitalize ? 'A' : 'a');
+      return `${article} ${phrase}`;
+    }
+
+    // --- Format Instrument List cleanly ---
+    function formatList(items) {
+      if (items.length === 0) return "";
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return `${items[0]} and ${items[1]}`;
+      return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+    }
+
+    // --- Update Question 9 Label based on Character Selection ---
+    function updateCharacterLabel() {
+      const charLower = document.getElementById('character').value.toLowerCase();
+      document.getElementById('q9-label').textContent = `9. What is the ${charLower}'s favourite thing to do?`;
+    }
+
+    // --- Password Validation ---
+    function checkPassword(inputId, correctPw, errorId, currentStepId, nextStepId, nextFocusId) {
+      const entered = document.getElementById(inputId).value.trim();
+      const errorMsg = document.getElementById(errorId);
+
+      if (entered === correctPw) {
+        errorMsg.style.display = 'none';
+        document.getElementById(currentStepId).classList.remove('active');
+        document.getElementById(nextStepId).classList.add('active');
+        
+        if (nextStepId === 'step3') {
+          updateCharacterLabel();
+        }
+        
+        if (nextFocusId) {
+          const nextEl = document.getElementById(nextFocusId);
+          activeInput = nextEl;
+          nextEl.focus();
+        }
+      } else {
+        errorMsg.style.display = 'block';
+        activeInput = document.getElementById(inputId);
+        activeInput.focus();
+      }
+    }
+
+    function verifyAndGenerate() {
+      const entered = document.getElementById('pw5').value.trim();
+      const errorMsg = document.getElementById('err5');
+
+      if (entered === 'Create') {
+        errorMsg.style.display = 'none';
+        generateLyrics();
+      } else {
+        errorMsg.style.display = 'block';
+        activeInput = document.getElementById('pw5');
+        activeInput.focus();
+      }
+    }
+
+    // --- Instrument Logic ---
+    function checkInstrumentLimit(clickedBox) {
+      const checkedBoxes = document.querySelectorAll('#instruments-container input[type="checkbox"]:checked');
+      const warning = document.getElementById('instrument-warning');
+      
+      if (checkedBoxes.length > 3) {
+        warning.style.display = 'block';
+        clickedBox.checked = false;
+      } else {
+        warning.style.display = 'none';
+      }
+    }
+
+    // --- Expanded Genre Hooks (3 variations per genre) ---
+    const genreLines = {
+      "pop": [
+        "Everybody jump up for",
+        "Clap your hands and sing for",
+        "Turn the radio up for"
+      ],
+      "Canto Pop": [
+        "Under the Hong Kong lights with",
+        "Shining across Victoria Harbour with",
+        "Singing through the city streets with"
+      ],
+      "K-Pop": [
+        "One, two, three, let's dance with",
+        "Strike a pose and groove with",
+        "Feel the superstar beat with"
+      ],
+      "Disney style": [
+        "A magical dream is coming true for",
+        "Wish upon a shining star for",
+        "A fairytale adventure begins for"
+      ],
+      "rock": [
+        "Turn up the loud guitars for",
+        "Stomp your feet and rock out with",
+        "Make some noise on stage for"
+      ],
+      "country": [
+        "Walking down the dusty road with",
+        "Strumming on the porch with",
+        "Riding into town with"
+      ],
+      "nursery rhyme": [
+        "Twinkle twinkle little star, here is",
+        "Gather round and clap along for",
+        "Once upon a sunny day came"
+      ],
+      "electronic dance": [
+        "The bass is dropping loudly for",
+        "Lights are flashing on the floor for",
+        "Feel the electric beat with"
+      ]
+    };
+
+    // --- Build Randomized Verse & Chorus ---
+    function buildVariedSongText() {
+      const studentClass = document.getElementById('student-class').value;
+      const groupName = document.getElementById('group-name').value.trim() || "Our Group";
+      const groupMembers = document.getElementById('group-members').value.trim() || "Awesome Students";
+      const songTitle = document.getElementById('song-title').value.trim() || "Untitled Song";
+
+      const character = document.getElementById('character').value.toLowerCase();
+      const feeling = document.getElementById('feeling').value.toLowerCase();
+      const genre = document.getElementById('genre').value;
+      const action = document.getElementById('action').value.toLowerCase();
+      const adjective = document.getElementById('adjective').value.toLowerCase();
+      const detail = document.getElementById('detail').value.trim().toLowerCase() || "having fun";
+
+      const hooks = genreLines[genre] || ["Singing a song about"];
+      const specialLine = pickRandom(hooks).item;
+
+      // 5 distinct rhyming Verse templates
+      const verseTemplates = [
+        `Here comes the ${adjective} ${character} today,\nTheir favourite thing is ${detail}, they say!\nWhenever they are feeling ${feeling} inside,\nThey go ${action} far and wide!`,
+        
+        `Down the road to Bremen, look who we see,\n${withArticle(`${adjective} ${character}`, true)} as ${feeling} as can be!\nThey love ${detail} every single day,\nAnd go ${action} all along the way!`,
+        
+        `Listen to the story of the ${adjective} ${character},\nNothing in the world could ever matter!\nFeeling so ${feeling} in the morning sun,\n${detail.charAt(0).toUpperCase() + detail.slice(1)} and ${action} is so much fun!`,
+        
+        `Meet the ${adjective} ${character}, ready for the show,\nFeeling super ${feeling} everywhere they go!\nWhen they finish ${detail} under the sky,\nYou will see them ${action} right on by!`,
+        
+        `Who is that ${adjective} ${character} over there?\nFeeling very ${feeling} without a single care!\nFirst they enjoy ${detail} in the street,\nThen they start ${action} to the beat!`
+      ];
+
+      // 5 distinct rhyming Chorus templates
+      const chorusTemplates = [
+        `Oh, ${character}, ${character}!\n${specialLine} the ${character}!\nKeep on ${action}, don't ever stop,\nYou are so ${adjective}, you are at the top!`,
+        
+        `Go, ${character}, go!\n${specialLine} the ${character}!\n${action.charAt(0).toUpperCase() + action.slice(1)} all day and all night,\nYou are so ${adjective} and shining bright!`,
+        
+        `Hey there, ${adjective} ${character}!\n${specialLine} the ${character}!\nEverybody join in, shout hooray,\nWe are ${action} together today!`,
+        
+        `Sing it for the ${character}!\n${specialLine} the ${character}!\nSo ${adjective} and full of pride,\n${action.charAt(0).toUpperCase() + action.slice(1)} right by our side!`,
+        
+        `Look at the ${adjective} ${character}!\n${specialLine} the ${character}!\nNothing can slow our ${character} down,\n${action.charAt(0).toUpperCase() + action.slice(1)} all around the town!`
+      ];
+
+      const chosenVerse = pickRandom(verseTemplates, lastVerseIdx);
+      lastVerseIdx = chosenVerse.index;
+
+      const chosenChorus = pickRandom(chorusTemplates, lastChorusIdx);
+      lastChorusIdx = chosenChorus.index;
+
+      let song = `Song Title: ${songTitle}\n`;
+      song += `Class: ${studentClass}\n`;
+      song += `Group: ${groupName}\n`;
+      song += `Members: ${groupMembers}\n\n`;
+      song += `[Verse]\n${chosenVerse.item}\n\n`;
+      song += `[Chorus]\n${chosenChorus.item}`;
+
+      return song;
+    }
+
+    function generateLyrics() {
+      const character = document.getElementById('character').value.toLowerCase();
+      const feeling = document.getElementById('feeling').value.toLowerCase();
+      const genre = document.getElementById('genre').value;
+      const action = document.getElementById('action').value.toLowerCase();
+      const adjective = document.getElementById('adjective').value.toLowerCase();
+      const detail = document.getElementById('detail').value.trim().toLowerCase() || "having fun";
+      
+      const checkedBoxes = document.querySelectorAll('#instruments-container input[type="checkbox"]:checked');
+      const instrumentList = Array.from(checkedBoxes).map(cb => cb.value.toLowerCase());
+      const formattedInstruments = formatList(instrumentList);
+
+      // 1. Generate Grammatically Accurate AI Prompt
+      const moodGenre = withArticle(`${feeling} ${genre} song`, true);
+      const adjChar = withArticle(`${adjective} ${character}`, false);
+      
+      let aiPrompt = `${moodGenre} about ${adjChar} whose favourite thing is ${detail}, and who is currently ${action}.`;
+      if (formattedInstruments !== "") {
+        aiPrompt += ` The music must prominently feature ${formattedInstruments}.`;
+      }
+      aiPrompt += ` It should sound appropriate for a primary school student.`;
+
+      // 2. Generate Randomized Lyrics
+      document.getElementById('edit-lyrics').value = buildVariedSongText();
+      document.getElementById('edit-prompt').value = aiPrompt;
+      
+      document.getElementById('step5').classList.remove('active');
+      document.getElementById('step6').classList.add('active');
+      
+      activeInput = document.getElementById('edit-lyrics');
+      activeInput.focus();
+    }
+
+    function shuffleLyricsOnly() {
+      document.getElementById('edit-lyrics').value = buildVariedSongText();
+    }
+
+    function finishLyrics() {
+      document.getElementById('final-lyrics-display').textContent = document.getElementById('edit-lyrics').value;
+      document.getElementById('final-prompt-display').textContent = document.getElementById('edit-prompt').value;
+      document.getElementById('step6').classList.remove('active');
+      document.getElementById('step7').classList.add('active');
+      
+      document.getElementById('keyboard-container').style.display = 'none';
+    }
+
+    // --- Google Sites Sandbox-Friendly Copy (Lyrics first, then Prompt) ---
+    function copyAll() {
+      const lyricsText = document.getElementById('final-lyrics-display').textContent;
+      const promptText = document.getElementById('final-prompt-display').textContent;
+      const combinedText = `--- LYRICS ---\n${lyricsText}\n\n--- AI PROMPT ---\n${promptText}`;
+
+      const tempTextArea = document.createElement("textarea");
+      tempTextArea.value = combinedText;
+      tempTextArea.style.position = "fixed";
+      tempTextArea.style.opacity = "0";
+      document.body.appendChild(tempTextArea);
+
+      tempTextArea.focus();
+      tempTextArea.select();
+      
+      let successful = false;
+      try {
+        successful = document.execCommand('copy');
+      } catch (err) {
+        console.error('Fallback copy failed', err);
+      }
+
+      document.body.removeChild(tempTextArea);
+
+      if (successful) {
+        const btn = document.getElementById('copy-btn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = "✅ Copied to Clipboard!";
+        btn.style.background = "#16a34a";
+        
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+          btn.style.background = "";
+        }, 3000);
+      }
+    }
+
+    /* --- Universal Virtual Keyboard Logic --- */
+    let activeInput = document.getElementById('group-name');
+
+    document.querySelectorAll('input[type="text"], textarea').forEach(el => {
+      el.addEventListener('focus', function() {
+        activeInput = this;
+      });
+    });
+
+    const keys = document.querySelectorAll('.key');
+    let isShifted = false;
+
+    keys.forEach(key => {
+      key.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        if (!activeInput) return;
+
+        const start = activeInput.selectionStart;
+        const end = activeInput.selectionEnd;
+        const text = activeInput.value;
+        const id = this.id;
+
+        if (id === 'key-shift') {
+          isShifted = !isShifted;
+          this.classList.toggle('shift-active');
+          document.querySelectorAll('.key.letter').forEach(letterKey => {
+            letterKey.textContent = isShifted ? letterKey.textContent.toUpperCase() : letterKey.textContent.toLowerCase();
+          });
+          return;
+        }
+
+        let inputChar = "";
+        if (id === 'key-backspace') {
+          if (start > 0) {
+            activeInput.value = text.substring(0, start - 1) + text.substring(end);
+            activeInput.selectionStart = activeInput.selectionEnd = start - 1;
+          }
+        } else if (id === 'key-space') {
+          inputChar = ' ';
+        } else if (id === 'key-enter') {
+          if (activeInput.tagName === 'TEXTAREA') {
+            inputChar = '\n';
+          }
+        } else {
+          inputChar = this.textContent;
+        }
+        
+        if (inputChar !== "") {
+          activeInput.value = text.substring(0, start) + inputChar + text.substring(end);
+          activeInput.selectionStart = activeInput.selectionEnd = start + 1;
+        }
+        activeInput.focus();
+      });
+    });
+  </script>
+</body>
+</html>

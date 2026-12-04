@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Song Submission",
+      "description": "A student group's final saved song metadata, lyrics, and chunked audio descriptor.",
+      "type": "object",
+      "properties": {
+        "studentClass": {
+          "type": "string",
+          "enum": ["3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10,
+          "description": "Primary 3 class identifier"
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student group name"
+        },
+        "groupMembers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Names of students in the group"
+        },
+        "songTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the student song"
+        },
+        "lyrics": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "Final song lyrics text"
+        },
+        "aiPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "description": "AI music generator prompt"
+        },
+        "character": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "setting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Bremen story setting chosen by students"
+        },
+        "feeling": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tempo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Song speed (slow, medium, fast)"
+        },
+        "vocalStyle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Singing voice style"
+        },
+        "instruments": {
+          "type": "array",
+          "description": "Up to 3 selected instruments"
+        },
+        "audioSource": {
+          "type": "string",
+          "enum": ["browser-test", "lyria-ai"],
+          "maxLength": 20
+        },
+        "audioMimeType": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^audio/",
+          "description": "MIME type of the saved audio file (e.g. audio/mpeg)"
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of Base64 audio chunks stored in the audioChunks subcollection (1 to 20)"
+        },
+        "draftCount": {
+          "type": "integer",
+          "description": "Number of final track generations (1)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of saved final song"
+        }
+      },
+      "required": [
+        "studentClass",
+        "groupName",
+        "groupMembers",
+        "songTitle",
+        "lyrics",
+        "aiPrompt",
+        "character",
+        "feeling",
+        "genre",
+        "instruments",
+        "audioSource",
+        "audioMimeType",
+        "chunkCount",
+        "draftCount",
+        "createdAt"
+      ]
+    },
+    "AudioChunk": {
+      "title": "Audio Chunk",
+      "description": "Base64-encoded chunk of a student group's final MP3/WAV audio file stored safely under 1MB per document.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent submission ID"
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Zero-based order index of the audio chunk (0 to 19)"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500000,
+          "description": "Base64 chunk payload"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp matching submission creation"
+        }
+      },
+      "required": [
+        "submissionId",
+        "chunkIndex",
+        "data",
+        "createdAt"
+      ]
+    },
+    "LiveSession": {
+      "title": "Live Student Screen Session",
+      "description": "Real-time classroom progress snapshot from each student tablet for the Teacher Live Monitor.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10
+        },
+        "groupName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "groupMembers": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "groupSize": {
+          "type": "integer",
+          "description": "Number of students in the group (1 to 6)"
+        },
+        "activeTurn": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Student letter and name currently holding the shared tablet"
+        },
+        "currentStep": {
+          "type": "integer"
+        },
+        "unlockedStep": {
+          "type": "integer"
+        },
+        "character": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "setting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "feeling": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tempo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "vocalStyle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "instruments": {
+          "type": "array"
+        },
+        "songTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lyricsPreview": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "promptPreview": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "audioGenerated": {
+          "type": "boolean"
+        },
+        "savedToVault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "studentClass",
+        "groupName",
+        "groupMembers",
+        "currentStep",
+        "unlockedStep",
+        "character",
+        "setting",
+        "feeling",
+        "genre",
+        "tempo",
+        "vocalStyle",
+        "instruments",
+        "songTitle",
+        "lyricsPreview",
+        "promptPreview",
+        "audioGenerated",
+        "savedToVault",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Teacher admin record allowing access to the Teacher Dashboard.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Central metadata store of final saved student songs."
+    },
+    "/submissions/{submissionId}/audioChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "Chunked Base64 audio segments belonging to a saved student song."
+    },
+    "/liveSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
+      "description": "Real-time student tablet progress snapshots for the Teacher Live Monitor."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized teacher accounts."
+    }
+  }
+}

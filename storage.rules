@@ -1,0 +1,17 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /songs/{className}/{groupName}/{fileName} {
+      allow create: if className in ['3A', '3B', '3C', '3D', '3E']
+        && groupName.size() >= 1 && groupName.size() <= 80
+        && fileName.matches('^.*\\.mp3$')
+        && request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+      allow read: if true;
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'jamesiscairns@gmail.com';
+    }
+  }
+}
