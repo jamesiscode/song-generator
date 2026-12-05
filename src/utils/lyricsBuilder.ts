@@ -209,11 +209,6 @@ export function buildVariedSongText(
   const specialLine = hooks[Math.floor(Math.random() * hooks.length)];
   const moodGroup = getMoodGroup(data.feeling);
 
-  const instrumentShout =
-    data.instruments.length > 0
-      ? `Hear the ${formatList(data.instruments.map((i) => i.toLowerCase()))} play,`
-      : 'Hear our band begin to play,';
-
   const verseTemplatesByMood: Record<MoodGroup, string[]> = {
     bright: [
       `${settingLine}\nHere comes ${withArticle(`${adjective} ${characterName}`, false)} ready to play!\nFeeling so ${feeling}, loving ${gerundPhrase},\n${capitalizeFirst(action)} loudly all along the way!`,
@@ -243,15 +238,9 @@ export function buildVariedSongText(
     `One, two, three, everybody sing!\n${specialLine} ${characterSubject}!\n${capitalizeFirst(action)} together, side by side,\n${storyHook}`,
   ];
 
-  const outroTemplates = [
-    `${instrumentShout}\n${capitalizeFirst(storyHook)}`,
-    `${instrumentShout}\n${capitalizeFirst(characterSubject)} steals the show today!`,
-  ];
-
   const verseTemplates = verseTemplatesByMood[moodGroup];
   const verseIndex = pickRandomIndex(verseTemplates.length, lastIndices.verse);
   const chorusIndex = pickRandomIndex(chorusTemplates.length, lastIndices.chorus);
-  const outroText = outroTemplates[Math.floor(Math.random() * outroTemplates.length)];
 
   const lines = [
     `Song Title: ${songTitle}`,
@@ -264,9 +253,6 @@ export function buildVariedSongText(
     '',
     '[Chorus]',
     chorusTemplates[chorusIndex],
-    '',
-    '[Outro]',
-    outroText,
   ];
 
   return {
@@ -360,12 +346,12 @@ export function suggestSongTitles(data: SongFormData): string[] {
   const char = data.character === 'Bremen Band' ? 'Bremen Band' : data.character;
   const adj = capitalizeFirst(data.adjective);
   const act = capitalizeFirst(data.action);
-  const feel = data.feeling;
+  const feel = capitalizeFirst(data.feeling);
+  const genreName = GENRE_OPTIONS.find((g) => g.value === data.genre)?.label ?? capitalizeFirst(data.genre);
   return [
     `The ${adj} ${char}`,
-    `${feel} ${char} on the Road`,
-    `${act} to Bremen Town`,
-    `${char}'s ${data.genre} Adventure`,
+    `${feel} ${char} ${act} to Bremen`,
+    `${char}'s ${genreName} Adventure`,
   ];
 }
 

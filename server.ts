@@ -18,6 +18,8 @@ const STEP_PASSWORDS: Record<number, string> = {
   5: 'Create',
 };
 
+const TEACHER_TABLET_PIN = (process.env.TEACHER_PIN || '1111').trim();
+
 function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -33,6 +35,21 @@ function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
     },
   });
 }
+
+const ttsAi =
+  process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+    ? new GoogleGenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      })
+    : null;
+
+const ALLOWED_TTS_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
 function formatGeminiError(err: unknown): { status: number; message: string; needsPaidKey: boolean } {
   const raw = err instanceof Error ? err.message : String(err);
@@ -81,12 +98,84 @@ async function startServer() {
       return;
     }
 
-    if (password === expected) {
+    if (password.toLowerCase() === expected.toLowerCase()) {
       res.json({ ok: true });
       return;
     }
 
-    res.status(401).json({ ok: false, error: 'Incorrect password! Check capital and small letters.' });
+    res.status(401).json({ ok: false, error: 'Incorrect password! Please ask your teacher and try again.' });
+  });
+
+  app.post('/api/verify-teacher-pin', (req, res) => {
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    if (!pin) {
+      res.status(400).json({ ok: false, error: 'Please enter the teacher PIN.' });
+      return;
+    }
+    if (pin === TEACHER_TABLET_PIN) {
+      res.json({ ok: true });
+      return;
+    }
+    res.status(401).json({ ok: false, error: 'Incorrect teacher PIN.' });
+  });
+
+  app.post('/api/tts', async (req, res) => {
+    const client = ttsAi ?? getGeminiClient('v1beta');
+    if (!client) {
+      res.status(400).json({ error: 'Gemini TTS is not configured.', fallbackToBrowser: true });
+      return;
+    }
+
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const requestedVoice = typeof req.body?.voiceName === 'string' ? req.body.voiceName.trim() : 'Kore';
+    const voiceName = ALLOWED_TTS_VOICES.has(requestedVoice) ? requestedVoice : 'Kore';
+
+    if (!rawText) {
+      res.status(400).json({ error: 'Text is required.' });
+      return;
+    }
+
+    const safeText = rawText.slice(0, 1500);
+
+    try {
+      const response = await client.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: safeText,
+                speechMetadata: {
+                  style: 'Warm, friendly, clear primary school teacher reading English naturally to 8-year-old students',
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName },
+            },
+          },
+        },
+      });
+
+      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!base64Audio) {
+        res.status(502).json({ error: 'No TTS audio returned.', fallbackToBrowser: true });
+        return;
+      }
+
+      res.json({
+        audioDataUrl: `data:audio/wav;base64,${base64Audio}`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'TTS generation failed.';
+      res.status(502).json({ error: message, fallbackToBrowser: true });
+    }
   });
 
   app.post('/api/generate-lyrics', async (req, res) => {

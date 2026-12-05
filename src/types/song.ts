@@ -70,17 +70,11 @@ export interface TurnTaskDefinition {
   wizardStep: WizardStep;
   subTask:
     | 'group_setup'
-    | 'character_setting'
-    | 'mood_gate'
-    | 'instruments'
-    | 'genre_speed_gate'
-    | 'action_word'
-    | 'vocal_gate'
-    | 'detail_hook'
-    | 'title_gate'
-    | 'lyric_verse'
-    | 'lyric_chorus'
-    | 'lyric_outro_create'
+    | 'story_scene_mood'
+    | 'band_style_speed'
+    | 'words_and_voice'
+    | 'details_and_title'
+    | 'lyric_studio'
     | 'final_share';
   title: string;
   instruction: string;
@@ -97,86 +91,44 @@ export const TURN_TASKS: readonly TurnTaskDefinition[] = [
   {
     turnIndex: 1,
     wizardStep: 2,
-    subTask: 'character_setting',
-    title: 'Choose Character & Story Place',
-    instruction: 'Pick which Bremen character your song is about and where the scene happens.',
+    subTask: 'story_scene_mood',
+    title: 'Choose Character, Story Place & Mood',
+    instruction: 'Pick which Bremen character your song is about, where the scene happens, how listeners should feel, and enter Teacher Password 2.',
   },
   {
     turnIndex: 2,
-    wizardStep: 2,
-    subTask: 'mood_gate',
-    title: 'Choose Song Mood & Unlock Part 3',
-    instruction: 'Choose how listeners should feel, then enter Teacher Password 2.',
+    wizardStep: 3,
+    subTask: 'band_style_speed',
+    title: 'Pick Instruments, Genre & Speed',
+    instruction: 'Pick up to 3 instruments, choose a musical genre and speed, then enter Teacher Password 3.',
   },
   {
     turnIndex: 3,
-    wizardStep: 3,
-    subTask: 'instruments',
-    title: 'Pick Up to 3 Instruments',
-    instruction: 'Tap the speaker icons to preview sounds and pick up to 3 instruments for your band.',
+    wizardStep: 4,
+    subTask: 'words_and_voice',
+    title: 'Choose Action, Describing Word & Singing Voice',
+    instruction: 'Pick a strong action verb, a colourful adjective, and who sings your song, then enter Teacher Password 4.',
   },
   {
     turnIndex: 4,
-    wizardStep: 3,
-    subTask: 'genre_speed_gate',
-    title: 'Pick Genre, Speed & Unlock Part 4',
-    instruction: 'Preview the music style, pick the speed, and enter Teacher Password 3.',
+    wizardStep: 5,
+    subTask: 'details_and_title',
+    title: 'Add Activity, Chorus Hook & Song Title',
+    instruction: 'Tell what your character loves doing, pick a chorus hook, choose a song title, and enter Teacher Password 5.',
   },
   {
     turnIndex: 5,
-    wizardStep: 4,
-    subTask: 'action_word',
-    title: 'Choose Action & Describing Word',
-    instruction: 'Pick a strong action verb and a colourful adjective for your character.',
+    wizardStep: 6,
+    subTask: 'lyric_studio',
+    title: 'Shape Your Song Lyrics & Create 30s Song',
+    instruction: 'Edit your song lyrics together, click Done Editing when ready, and create your final 30-second song!',
   },
   {
     turnIndex: 6,
-    wizardStep: 4,
-    subTask: 'vocal_gate',
-    title: 'Pick Singing Voice & Unlock Part 5',
-    instruction: 'Choose who sings your song, then enter Teacher Password 4.',
-  },
-  {
-    turnIndex: 7,
-    wizardStep: 5,
-    subTask: 'detail_hook',
-    title: 'Add Favourite Activity & Chorus Hook',
-    instruction: 'Tell what your character loves doing and pick a special chorus message.',
-  },
-  {
-    turnIndex: 8,
-    wizardStep: 5,
-    subTask: 'title_gate',
-    title: 'Name Your Song & Open Lyric Studio',
-    instruction: 'Pick or type a Song Title, then enter Teacher Password 5.',
-  },
-  {
-    turnIndex: 9,
-    wizardStep: 6,
-    subTask: 'lyric_verse',
-    title: 'Develop the [Verse] Lyrics',
-    instruction: 'Shape the 4 opening verse lines using the Rhyme Helper or Story Draft.',
-  },
-  {
-    turnIndex: 10,
-    wizardStep: 6,
-    subTask: 'lyric_chorus',
-    title: 'Develop the [Chorus] Lyrics',
-    instruction: 'Make the main chorus super catchy so the whole class can sing along!',
-  },
-  {
-    turnIndex: 11,
-    wizardStep: 6,
-    subTask: 'lyric_outro_create',
-    title: 'Finish [Outro] & Create 30s Song',
-    instruction: 'Check the ending lines, read the song aloud, and create your final 30s audio track.',
-  },
-  {
-    turnIndex: 12,
     wizardStep: 7,
     subTask: 'final_share',
-    title: 'Listen, Save & Share on Padlet',
-    instruction: 'Play your final 30-second song together, save it to Cloud, and post on Padlet!',
+    title: 'Listen, Download & Share on Padlet',
+    instruction: 'Listen to your final 30-second song together, download the track, and share your work on Padlet!',
   },
 ] as const;
 

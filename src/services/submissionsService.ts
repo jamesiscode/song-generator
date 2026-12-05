@@ -76,6 +76,65 @@ const MAX_CHUNKS = 20;
 
 const SESSION_ID_KEY = 'ymtcps_tablet_session_id_v1';
 const SESSION_CREATED_KEY = 'ymtcps_tablet_session_created_v1';
+const LAST_RESET_NONCE_KEY = 'ymtcps_last_reset_nonce_v1';
+
+export function getLastAppliedResetNonce(): number {
+  try {
+    const raw = localStorage.getItem(LAST_RESET_NONCE_KEY);
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setLastAppliedResetNonce(nonce: number): void {
+  try {
+    localStorage.setItem(LAST_RESET_NONCE_KEY, String(Math.floor(nonce)));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function subscribeToClassroomResetNonce(
+  onNonce: (resetNonce: number) => void
+): () => void {
+  const ref = doc(db, 'classroomConfig', 'global');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { resetNonce?: unknown };
+      if (
+        typeof data.resetNonce === 'number' &&
+        Number.isFinite(data.resetNonce) &&
+        data.resetNonce > 0
+      ) {
+        onNonce(Math.floor(data.resetNonce));
+      }
+    },
+    (error) => {
+      // Log quietly so offline tablets keep working uninterrupted
+      console.warn('Classroom reset config listener error:', error.message);
+    }
+  );
+}
+
+export async function broadcastResetAllDevicesToCloud(): Promise<number> {
+  const resetNonce = Date.now();
+  const path = 'classroomConfig/global';
+  try {
+    await setDoc(doc(db, 'classroomConfig', 'global'), {
+      resetNonce,
+      updatedAt: serverTimestamp(),
+    });
+    setLastAppliedResetNonce(resetNonce);
+    return resetNonce;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
 
 function clampString(val: string, maxLen: number, fallback: string): string {
   const trimmed = val.trim();

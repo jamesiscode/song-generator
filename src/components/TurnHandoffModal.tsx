@@ -2,6 +2,9 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, Sparkles, TabletSmartphone } from 'lucide-react';
 import { STUDENT_LETTERS, TURN_TASKS } from '../types/song';
+import type { ClassroomSettings } from '../utils/classroomSettings';
+import { stopSpeaking } from '../utils/speechReader';
+import { SpeakButton } from './SpeakButton';
 
 interface TurnHandoffModalProps {
   isOpen: boolean;
@@ -9,6 +12,7 @@ interface TurnHandoffModalProps {
   groupSize: number;
   studentNames: string[];
   previousStudentLabel?: string | null;
+  classroomSettings: ClassroomSettings;
   onConfirmTurn: () => void;
 }
 
@@ -57,6 +61,7 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
   groupSize,
   studentNames,
   previousStudentLabel,
+  classroomSettings,
   onConfirmTurn,
 }) => {
   const safeSize = Math.min(6, Math.max(1, groupSize));
@@ -67,6 +72,22 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
   const activeName = (studentNames[activeSlot] ?? '').trim();
   const displayName = activeName ? `Student ${activeLetter} (${activeName})` : `Student ${activeLetter}`;
   const theme = LETTER_STYLES[activeLetter] ?? LETTER_STYLES.A;
+
+  const statusAnnouncement =
+    safeSize === 1
+      ? previousStudentLabel
+        ? `Awesome job, ${previousStudentLabel}! Ready for your next mission.`
+        : 'Band setup unlocked! Ready to kick off your song.'
+      : previousStudentLabel
+      ? `Awesome job, ${previousStudentLabel}! Now hand the device to the next teammate.`
+      : 'Band setup unlocked! Hand the device to Student A to kick off your song.';
+
+  const fullSpeakText = `${statusAnnouncement} It is ${displayName}'s turn. Mission: ${task.title}. ${task.instruction}`;
+
+  const handleConfirm = () => {
+    stopSpeaking();
+    onConfirmTurn();
+  };
 
   return (
     <AnimatePresence>
@@ -95,24 +116,23 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
                   {safeSize === 1 ? 'Next Mission Ready' : 'Pass The Device Now'}
                 </span>
               </div>
-              <span className="text-xs font-mono tabular-nums text-stone-600">
-                Task {clampedTurnIndex + 1} / {TURN_TASKS.length}
-              </span>
+              <div className="flex items-center gap-2">
+                <SpeakButton
+                  text={fullSpeakText}
+                  settings={classroomSettings}
+                  label="Read Aloud"
+                />
+                <span className="text-xs font-mono tabular-nums text-stone-600">
+                  Task {clampedTurnIndex + 1} / {TURN_TASKS.length}
+                </span>
+              </div>
             </div>
 
             <div className="p-6 sm:p-7 space-y-5">
               {/* Previous turn completion message */}
               <div className="flex items-center gap-2 text-xs sm:text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  {safeSize === 1
-                    ? previousStudentLabel
-                      ? `Awesome job, ${previousStudentLabel}! Ready for your next mission.`
-                      : 'Band setup unlocked! Ready to kick off your song.'
-                    : previousStudentLabel
-                    ? `Awesome job, ${previousStudentLabel}! Now hand the device to the next teammate.`
-                    : 'Band setup unlocked! Hand the device to Student A to kick off your song.'}
-                </span>
+                <span>{statusAnnouncement}</span>
               </div>
 
               {/* Active Student Identity */}
@@ -140,9 +160,17 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
 
               {/* Mission Card */}
               <div className="rounded-xl border border-stone-200 bg-stone-50/90 p-4 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-500">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Your Single Mission</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-500">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Your Single Mission</span>
+                  </div>
+                  <SpeakButton
+                    text={`${task.title}. ${task.instruction}`}
+                    settings={classroomSettings}
+                    compact
+                    ariaLabel="Read mission aloud"
+                  />
                 </div>
                 <div className="text-base sm:text-lg font-bold text-stone-900">
                   {task.title}
@@ -157,7 +185,7 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
                 <div className="text-xs font-semibold text-stone-500 mb-2">
                   {safeSize === 1
                     ? 'Solo Songwriter (Student A)'
-                    : `Team Turn Order (${safeSize} students · repeats around A → ${STUDENT_LETTERS[safeSize - 1]})`}
+                    : `Turn Seats (${safeSize} students)`}
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   {STUDENT_LETTERS.slice(0, safeSize).map((letter, idx) => {
@@ -191,7 +219,7 @@ export const TurnHandoffModal: React.FC<TurnHandoffModalProps> = ({
 
               <button
                 type="button"
-                onClick={onConfirmTurn}
+                onClick={handleConfirm}
                 className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-white text-base font-bold transition-colors shadow-sm ${theme.button}`}
               >
                 <span>I am {displayName} — Start My Turn</span>

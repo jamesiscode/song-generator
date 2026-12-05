@@ -63,6 +63,14 @@ service cloud.firestore {
         data.email.size() <= 200;
     }
 
+    function isValidClassroomConfig(data) {
+      return data.keys().hasAll(['resetNonce', 'updatedAt']) &&
+        data.keys().hasOnly(['resetNonce', 'updatedAt']) &&
+        data.resetNonce is int &&
+        data.resetNonce >= 0 &&
+        data.resetNonce <= 9999999999999;
+    }
+
     function isValidSubmission(data) {
       return data.keys().hasAll([
         'studentClass',
@@ -216,6 +224,24 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create, update: if isAdmin() && isValidId(userId) && isValidAdmin(incoming());
       allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Classroom-wide remote reset signal (non-PII single global doc)
+    match /classroomConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'global';
+      allow list: if false;
+      allow create: if isValidId(configId) &&
+        configId == 'global' &&
+        isAdmin() &&
+        isValidClassroomConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) &&
+        configId == 'global' &&
+        isAdmin() &&
+        isValidClassroomConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['resetNonce', 'updatedAt']);
+      allow delete: if false;
     }
 
     // Real-time student tablet progress for Teacher Live Monitor

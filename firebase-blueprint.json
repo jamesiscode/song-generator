@@ -290,6 +290,23 @@
         }
       },
       "required": ["email"]
+    },
+    "ClassroomConfig": {
+      "title": "Classroom Reset Config",
+      "description": "Single global control document storing the latest teacher-triggered reset epoch so shared student tablets revert to defaults between classes.",
+      "type": "object",
+      "properties": {
+        "resetNonce": {
+          "type": "integer",
+          "description": "Epoch millisecond timestamp of the latest teacher reset broadcast"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest reset"
+        }
+      },
+      "required": ["resetNonce", "updatedAt"]
     }
   },
   "firestore": {
@@ -308,6 +325,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Authorized teacher accounts."
+    },
+    "/classroomConfig/{configId}": {
+      "schema": { "$ref": "#/entities/ClassroomConfig" },
+      "description": "Shared classroom reset broadcast document (`global`)."
     }
   }
 }
