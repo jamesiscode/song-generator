@@ -401,14 +401,32 @@ async function startServer() {
     }
   });
 
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+        },
+        appType: 'spa',
+      })
+    );
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
     });
-    app.use(vite.middlewares);
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -427,4 +445,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Server failed to start:', err);
+  process.exit(1);
+});
