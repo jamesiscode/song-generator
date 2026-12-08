@@ -39,6 +39,9 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    if (e.detail > 0) {
+      e.currentTarget.blur();
+    }
     speakText(uniqueId, text, settings);
   };
 
@@ -46,6 +49,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     return (
       <button
         type="button"
+        data-speak-button="true"
         onClick={handleClick}
         aria-label={ariaLabel || (isPlaying ? 'Stop reading' : `Read aloud: ${label}`)}
         title={isPlaying ? 'Stop reading' : 'Read aloud'}
@@ -63,6 +67,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   return (
     <button
       type="button"
+      data-speak-button="true"
       onClick={handleClick}
       aria-label={ariaLabel || (isPlaying ? 'Stop reading' : label)}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${

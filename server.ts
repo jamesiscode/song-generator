@@ -20,9 +20,19 @@ const STEP_PASSWORDS: Record<number, string> = {
 
 const TEACHER_TABLET_PIN = (process.env.TEACHER_PIN || '1111').trim();
 
+function getConfiguredApiKey(): string | null {
+  const candidates = [process.env.GEMINI_API_KEY, process.env.API_KEY];
+  for (const key of candidates) {
+    if (key && key !== 'MY_GEMINI_API_KEY') {
+      return key;
+    }
+  }
+  return null;
+}
+
 function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = getConfiguredApiKey();
+  if (!apiKey) {
     return null;
   }
   return new GoogleGenAI({
@@ -36,29 +46,17 @@ function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
   });
 }
 
-const ttsAi =
-  process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-    ? new GoogleGenAI({
-        apiKey: process.env.GEMINI_API_KEY,
-        apiVersion: 'v1beta',
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      })
-    : null;
-
 const ALLOWED_TTS_VOICES = new Set(['Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir']);
 
-function formatGeminiError(err: unknown): { status: number; message: string; needsPaidKey: boolean } {
+function formatGeminiError(err: unknown): { status: number; message: string; details: string; needsPaidKey: boolean } {
   const raw = err instanceof Error ? err.message : String(err);
   const lower = raw.toLowerCase();
   if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('quota')) {
     return {
       status: 429,
       message:
-        'Live AI music generation requires a paid Gemini API key with Lyria quota (Settings > Secrets). Switch Test Mode ON for free instant browser audio.',
+        'Live AI music generation hit a quota limit or needs a paid Gemini API key with Lyria access (Settings > Secrets). Please try again shortly or ask your teacher.',
+      details: raw,
       needsPaidKey: true,
     };
   }
@@ -66,20 +64,23 @@ function formatGeminiError(err: unknown): { status: number; message: string; nee
     return {
       status: 403,
       message:
-        'Please check your Gemini API key in Settings > Secrets, or switch Test Mode ON to generate free 30-second audio in your browser.',
+        'The Gemini API key could not be verified. Please check your paid Gemini API key in Settings > Secrets.',
+      details: raw,
       needsPaidKey: true,
     };
   }
   if (lower.includes('404') || lower.includes('not_found')) {
     return {
       status: 404,
-      message: `Lyria model not available for this API key or endpoint (${raw}). Check Settings > Secrets or use Test Mode.`,
+      message: `Lyria model not available for this API key or endpoint (${raw}). Check Settings > Secrets.`,
+      details: raw,
       needsPaidKey: true,
     };
   }
   return {
     status: 500,
     message: `Could not generate AI audio: ${raw}`,
+    details: raw,
     needsPaidKey: false,
   };
 }
@@ -120,7 +121,7 @@ async function startServer() {
   });
 
   app.post('/api/tts', async (req, res) => {
-    const client = ttsAi ?? getGeminiClient('v1beta');
+    const client = getGeminiClient('v1beta');
     if (!client) {
       res.status(400).json({ error: 'Gemini TTS is not configured.', fallbackToBrowser: true });
       return;
@@ -296,7 +297,11 @@ async function startServer() {
       res.json({ lyrics });
     } catch (err) {
       const formatted = formatGeminiError(err);
-      res.status(formatted.status).json({ error: formatted.message, needsPaidKey: formatted.needsPaidKey });
+      res.status(formatted.status).json({
+        error: formatted.message,
+        details: formatted.details,
+        needsPaidKey: formatted.needsPaidKey,
+      });
     }
   });
 
@@ -304,8 +309,7 @@ async function startServer() {
     const aiBeta = getGeminiClient('v1beta');
     if (!aiBeta) {
       res.status(400).json({
-        error:
-          'No Gemini API key found in Settings > Secrets. Turn Test Mode ON in the top bar for free 30-second browser audio!',
+        error: 'No Gemini API key found in Settings > Secrets.',
         needsPaidKey: true,
       });
       return;
@@ -377,15 +381,27 @@ async function startServer() {
         const raw = betaErr instanceof Error ? betaErr.message : String(betaErr);
         const isNotFound = raw.includes('404') || raw.toLowerCase().includes('not_found');
         const aiAlpha = isNotFound ? getGeminiClient('v1alpha') : null;
-        if (!aiAlpha) {
+        if (aiAlpha) {
+          result = await streamLyria(aiAlpha);
+        } else if (
+          process.env.API_KEY &&
+          process.env.API_KEY !== 'MY_GEMINI_API_KEY' &&
+          process.env.API_KEY !== process.env.GEMINI_API_KEY
+        ) {
+          const fallbackClient = new GoogleGenAI({
+            apiKey: process.env.API_KEY,
+            apiVersion: 'v1beta',
+            httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+          });
+          result = await streamLyria(fallbackClient);
+        } else {
           throw betaErr;
         }
-        result = await streamLyria(aiAlpha);
       }
 
       const { audioChunks, generatedText, mimeType } = result;
       if (audioChunks.length === 0) {
-        res.status(502).json({ error: 'Lyria did not return any audio data. Try simplifying the prompt or switching to Test Mode.' });
+        res.status(502).json({ error: 'Lyria did not return any audio data. Please try again.' });
         return;
       }
 
@@ -397,7 +413,11 @@ async function startServer() {
       });
     } catch (err) {
       const formatted = formatGeminiError(err);
-      res.status(formatted.status).json({ error: formatted.message, needsPaidKey: formatted.needsPaidKey });
+      res.status(formatted.status).json({
+        error: formatted.message,
+        details: formatted.details,
+        needsPaidKey: formatted.needsPaidKey,
+      });
     }
   });
 

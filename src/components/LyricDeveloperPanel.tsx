@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -90,6 +90,45 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
     };
   }, []);
 
+  const enterActionRef = useRef<() => void>(() => {});
+  enterActionRef.current = () => {
+    if (hasGeneratedAudio) {
+      onViewFinalSong();
+      return;
+    }
+    if (!lyricsConfirmed) {
+      stopSpeaking();
+      setLyricsConfirmed(true);
+      return;
+    }
+    if (!isGeneratingAudio) {
+      onGenerateFinalAudio();
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName;
+      if (
+        tag === 'TEXTAREA' ||
+        tag === 'INPUT' ||
+        tag === 'SELECT' ||
+        tag === 'A' ||
+        active?.closest('header, nav, [role="dialog"], [data-no-enter-advance="true"]')
+      ) {
+        return;
+      }
+      e.preventDefault();
+      enterActionRef.current();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const isReadingLyrics = activeSpeechKey === lyricsSpeechKey;
 
   const handleToggleReadAloud = () => {
@@ -155,6 +194,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
         <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-xl shrink-0">
           <button
             type="button"
+            data-no-enter-advance="true"
             onClick={() => setEditorMode('full')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               editorMode === 'full'
@@ -166,6 +206,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
           </button>
           <button
             type="button"
+            data-no-enter-advance="true"
             onClick={() => setEditorMode('guided')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               editorMode === 'guided'
@@ -184,6 +225,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
           {classroomSettings.allowNewStoryDraft && (
             <button
               type="button"
+              data-no-enter-advance="true"
               onClick={onShuffleLyrics}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
             >
@@ -196,6 +238,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
             <>
               <button
                 type="button"
+                data-no-enter-advance="true"
                 disabled={isPolishingLyrics}
                 onClick={onAiDraftLyrics}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold whitespace-nowrap"
@@ -205,6 +248,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
               </button>
               <button
                 type="button"
+                data-no-enter-advance="true"
                 disabled={isPolishingLyrics}
                 onClick={onAiPolishLyrics}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 disabled:opacity-60 text-sky-900 text-xs sm:text-sm font-semibold whitespace-nowrap"
@@ -219,6 +263,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
         {speechSupported && (
           <button
             type="button"
+            data-no-enter-advance="true"
             onClick={handleToggleReadAloud}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium whitespace-nowrap ${
               isReadingLyrics
@@ -359,55 +404,64 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
         </div>
       )}
 
-      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBackToStep5}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Part 5
-        </button>
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            data-no-enter-advance="true"
+            onClick={onBackToStep5}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Part 5
+          </button>
 
-        {hasGeneratedAudio ? (
-          <button
-            type="button"
-            onClick={onViewFinalSong}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold"
-          >
-            <Lock className="w-4 h-4" />
-            Track Created · View Final Song
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        ) : !lyricsConfirmed ? (
-          <button
-            type="button"
-            onClick={() => {
-              stopSpeaking();
-              setLyricsConfirmed(true);
-            }}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold shadow-xs transition-colors"
-          >
-            <Check className="w-4 h-4" />
-            <span>Done Editing</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={isGeneratingAudio}
-            onClick={onGenerateFinalAudio}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-base font-bold shadow-xs transition-colors"
-          >
-            <Music className="w-4 h-4" />
-            {isGeneratingAudio
-              ? 'Creating Your 30s Track...'
-              : testMode
-              ? 'Create Final 30s Browser Song'
-              : 'Create Final 30s AI Song'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+          {hasGeneratedAudio ? (
+            <button
+              type="button"
+              onClick={onViewFinalSong}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold"
+            >
+              <Lock className="w-4 h-4" />
+              Track Created · View Final Song
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : !lyricsConfirmed ? (
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                setLyricsConfirmed(true);
+              }}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold shadow-xs transition-colors"
+            >
+              <Check className="w-4 h-4" />
+              <span>Done Editing</span>
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
+                Enter ↵
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isGeneratingAudio}
+              onClick={onGenerateFinalAudio}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-base font-bold shadow-xs transition-colors"
+            >
+              <Music className="w-4 h-4" />
+              {isGeneratingAudio
+                ? 'Creating Your 30s Track...'
+                : testMode
+                ? 'Create Final 30s Browser Song'
+                : 'Create Final 30s AI Song'}
+              <ArrowRight className="w-4 h-4" />
+              {!isGeneratingAudio && (
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
+                  Enter ↵
+                </span>
+              )}
+            </button>
+          )}
+        </div>
     </div>
   );
 };

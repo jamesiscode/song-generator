@@ -481,6 +481,58 @@ export default function App() {
     };
   }, []);
 
+  const enterActionRef = useRef<() => void>(() => {});
+  enterActionRef.current = () => {
+    if (viewMode !== 'wizard' || handoffModalOpen || showResetConfirm) return;
+    if (introStage === 'select_size') {
+      setIntroStage('confirm_student_a');
+      return;
+    }
+    if (introStage === 'confirm_student_a') {
+      setCurrentTurnIndex(0);
+      setCurrentStep(1);
+      setIntroStage('done');
+      return;
+    }
+    if (introStage === 'done' && currentStep >= 1 && currentStep <= 5) {
+      void handleAdvanceStep(currentStep as 1 | 2 | 3 | 4 | 5);
+    }
+  };
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showResetConfirm) {
+        e.preventDefault();
+        setShowResetConfirm(false);
+        return;
+      }
+      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (viewMode !== 'wizard' || handoffModalOpen || showResetConfirm) {
+        return;
+      }
+      if (introStage === 'done' && currentStep >= 6) {
+        return;
+      }
+      const active = document.activeElement as HTMLElement | null;
+      const tag = active?.tagName;
+      if (
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'A' ||
+        active?.closest('header, nav, [role="dialog"], [data-no-enter-advance="true"]')
+      ) {
+        return;
+      }
+      e.preventDefault();
+      enterActionRef.current();
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [viewMode, handoffModalOpen, showResetConfirm, introStage, currentStep]);
+
   const titleSuggestions = useMemo(() => suggestSongTitles(formData), [formData]);
 
   const groupedActions = useMemo(() => {
@@ -659,6 +711,13 @@ export default function App() {
           ...prev,
           [step]: 'Incorrect password! Please ask your teacher and try again.',
         }));
+        requestAnimationFrame(() => {
+          const pwEl = document.getElementById(`pw-${step}`) as HTMLInputElement | null;
+          if (pwEl) {
+            pwEl.focus();
+            pwEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
+        });
         return;
       }
     }
@@ -907,13 +966,13 @@ export default function App() {
     introStage === 'done' && currentStep < currentTurnDef.wizardStep;
 
   return (
-    <div ref={topAnchorRef} className="min-h-screen bg-[#f7f7f5] text-stone-900 flex flex-col">
+    <div ref={topAnchorRef} className="min-h-[100dvh] bg-[#f7f7f5] text-stone-900 flex flex-col">
       {/* Three-Zone Top Bar */}
-      <header className="bg-white border-b border-stone-200 px-4 sm:px-8 py-3.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-8">
+      <header className="bg-white border-b border-stone-200 px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 sm:gap-8">
           <span
             onClick={handleBrandTap}
-            className="text-lg sm:text-xl font-bold tracking-tight text-stone-900 whitespace-nowrap shrink-0 select-none cursor-default"
+            className="text-base sm:text-xl font-bold tracking-tight text-stone-900 whitespace-nowrap shrink-0 select-none cursor-default"
           >
             Bremen Song Studio
           </span>
@@ -978,8 +1037,8 @@ export default function App() {
 
       {/* Workspace Mode Bar (Student View, shown once check-in is complete) */}
       {viewMode === 'wizard' && introStage === 'done' && (
-        <div className="bg-white/90 border-b border-stone-200 px-4 sm:px-8 py-2">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white/90 border-b border-stone-200 px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div className="text-xs text-stone-600">
               Primary 3 · Town Musicians of Bremen Songwriting
               <span aria-hidden="true"> · </span>
@@ -990,6 +1049,7 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
+                data-no-enter-advance="true"
                 onClick={() => setShowResetConfirm(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 text-xs font-medium whitespace-nowrap shrink-0"
               >
@@ -1020,9 +1080,9 @@ export default function App() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-stone-950/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-stone-950/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
-          <div className="bg-white border border-stone-200 rounded-2xl max-w-sm w-full p-6 shadow-xl">
+          <div className="bg-white border border-stone-200 rounded-2xl max-w-sm w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 shadow-xl">
             <h3 className="text-lg font-bold text-stone-900">Start a new song?</h3>
             <p className="text-sm text-stone-600 mt-2 leading-relaxed">
               This will clear your current group answers, turn order, lyrics, and generated audio, and return to Part 1.
@@ -1048,7 +1108,7 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5">
         {viewMode === 'vault' ? (
           <TeacherVault
             classroomSettings={classroomSettings}
@@ -1068,11 +1128,14 @@ export default function App() {
             }}
           />
         ) : introStage !== 'done' ? (
-          <div key={`intro-${resetCounter}`} className="max-w-2xl mx-auto pt-4 sm:pt-8">
-            <div className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-8 shadow-xs">
+          <div
+            key={`intro-${resetCounter}`}
+            className="max-w-2xl lg:max-w-3xl mx-auto min-h-[calc(100dvh-6.5rem)] flex flex-col justify-center py-2 sm:py-4"
+          >
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 md:p-7 shadow-xs">
               {/* STEP 0a: Load-up Group Size Selection (1-6) */}
               {introStage === 'select_size' && (
-                <div className="space-y-6">
+                <div className="space-y-4 sm:space-y-5">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-bold text-emerald-700 uppercase tracking-wide">
@@ -1123,20 +1186,23 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setIntroStage('confirm_student_a')}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold shadow-xs"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold shadow-xs"
                   >
                     <span>
                       Confirm {formData.groupSize} {formData.groupSize === 1 ? 'Student' : 'Students'} &amp; Continue
                     </span>
                     <ArrowRight className="w-4 h-4" />
+                    <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
+                      Enter ↵
+                    </span>
                   </button>
                 </div>
               )}
 
               {/* STEP 0b: Hand Device to Student A Confirmation */}
               {introStage === 'confirm_student_a' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between gap-2.5 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-sm font-semibold">
+                <div className="space-y-4 sm:space-y-5">
+                  <div className="flex items-center justify-between gap-2.5 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold">
                     <div className="flex items-center gap-2.5">
                       <TabletSmartphone className="w-5 h-5 shrink-0" />
                       <span>
@@ -1156,28 +1222,28 @@ export default function App() {
                     />
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-600 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
+                  <div className="flex items-center gap-3.5 sm:gap-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
                       <span className="text-[10px] font-semibold uppercase tracking-wider opacity-90">
                         Student
                       </span>
-                      <span className="text-3xl font-extrabold leading-none">A</span>
+                      <span className="text-2xl sm:text-3xl font-extrabold leading-none">A</span>
                     </div>
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                         First Turn Confirmation
                       </div>
-                      <h1 className="text-2xl font-bold text-stone-900 text-balance mt-0.5">
+                      <h1 className="text-xl sm:text-2xl font-bold text-stone-900 text-balance mt-0.5">
                         Hand the Device to Student A
                       </h1>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-1.5">
+                  <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 sm:p-4 space-y-1">
                     <div className="text-sm font-bold text-stone-900">
                       Student A&apos;s First Mission:
                     </div>
-                    <p className="text-sm text-stone-600 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                       {formData.groupSize === 1
                         ? 'Student A will choose your Class, Group, and enter your name in Part 1 to start your song.'
                         : "Student A will choose your Class, Group, and enter everyone's names in Part 1, then pass the device to Student B."}
@@ -1187,6 +1253,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <button
                       type="button"
+                      data-no-enter-advance="true"
                       onClick={() => setIntroStage('select_size')}
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold"
                     >
@@ -1201,10 +1268,13 @@ export default function App() {
                         setCurrentStep(1);
                         setIntroStage('done');
                       }}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-bold shadow-xs"
+                      className="flex-1 sm:flex-initial min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold shadow-xs"
                     >
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                       <span>OK — Student A is Holding the Device</span>
+                      <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
+                        Enter ↵
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1212,9 +1282,9 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div key={`wizard-${resetCounter}`} className="max-w-4xl mx-auto space-y-5">
+          <div key={`wizard-${resetCounter}`} className="max-w-5xl mx-auto space-y-4">
             {/* Primary Interactive Studio Column */}
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* Storybook Studio Hero Banner on Part 1 */}
               {currentStep === 1 && !heroImgFailed && (
                 <div className="relative rounded-2xl overflow-hidden border border-stone-200 bg-stone-900 shadow-xs">
@@ -1223,14 +1293,14 @@ export default function App() {
                     alt="The Town Musicians of Bremen performing together in a warm music studio"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
-                    className="w-full h-44 sm:h-56 object-cover"
+                    className="w-full h-28 sm:h-36 lg:h-44 object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent flex items-end p-5 sm:p-6">
+                  <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent flex items-end p-4 sm:p-5">
                     <div className="max-w-xl">
                       <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
                         Group Songwriting Studio
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-bold text-white text-balance leading-snug mt-0.5">
+                      <h2 className="text-lg sm:text-2xl font-bold text-white text-balance leading-snug mt-0.5">
                         Create Your Bremen Band&apos;s Original Song Together
                       </h2>
                     </div>
@@ -1238,7 +1308,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-xs">
+              <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 lg:p-7 shadow-xs">
                 {/* Card Header + Active Turn Strip */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-200">
                   <div className="text-xs font-bold text-emerald-700 tracking-wide uppercase">
@@ -1273,6 +1343,7 @@ export default function App() {
                     {isViewingEarlierStep ? (
                       <button
                         type="button"
+                        data-no-enter-advance="true"
                         onClick={() => setCurrentStep(currentTurnDef.wizardStep)}
                         className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
                       >
@@ -1281,6 +1352,7 @@ export default function App() {
                     ) : formData.groupSize > 1 ? (
                       <button
                         type="button"
+                        data-no-enter-advance="true"
                         onClick={() => {
                           setHandoffPreviousStudent(null);
                           setHandoffModalOpen(true);
@@ -1320,6 +1392,7 @@ export default function App() {
                       </div>
                       <button
                         type="button"
+                        data-no-enter-advance="true"
                         onClick={() => setIntroStage('select_size')}
                         className="text-xs font-semibold text-sky-700 hover:text-sky-900 px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50 whitespace-nowrap"
                       >
@@ -1509,9 +1582,9 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('character', char.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
-                                  updateField('character', char.value);
+                                  e.currentTarget.click();
                                 }
                               }}
                               className={`text-left rounded-xl border p-3 transition-all flex items-center justify-between gap-2 cursor-pointer ${
@@ -1561,7 +1634,7 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('setting', place.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
                                   updateField('setting', place.value);
                                 }
@@ -1610,7 +1683,7 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('feeling', item.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
                                   updateField('feeling', item.value);
                                 }
@@ -1768,7 +1841,7 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('genre', g.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
                                   updateField('genre', g.value);
                                 }
@@ -1825,7 +1898,7 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('tempo', t.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
                                   updateField('tempo', t.value);
                                 }
@@ -1982,7 +2055,7 @@ export default function App() {
                               tabIndex={0}
                               onClick={() => updateField('vocalStyle', v.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
+                                if (e.key === ' ') {
                                   e.preventDefault();
                                   updateField('vocalStyle', v.value);
                                 }
@@ -2168,7 +2241,7 @@ export default function App() {
                                   updateField('songTitle', title);
                                 }}
                                 onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
+                                  if (e.key === ' ') {
                                     e.preventDefault();
                                     setStepErrors((prev) => ({ ...prev, 5: '' }));
                                     updateField('songTitle', title);
@@ -2569,6 +2642,7 @@ const PasswordGate: React.FC<PasswordGateProps> = ({
         {onBack ? (
           <button
             type="button"
+            data-no-enter-advance="true"
             onClick={onBack}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold"
           >
@@ -2583,10 +2657,15 @@ const PasswordGate: React.FC<PasswordGateProps> = ({
           type="button"
           disabled={verifying}
           onClick={onSubmit}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-base font-semibold"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm sm:text-base font-semibold"
         >
-          {verifying ? 'Checking...' : buttonLabel}
-          <ArrowRight className="w-4 h-4" />
+          <span>{verifying ? 'Checking...' : buttonLabel}</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+          {!verifying && (
+            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
+              Enter ↵
+            </span>
+          )}
         </button>
       </div>
     </div>

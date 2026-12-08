@@ -41,6 +41,28 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
       return;
     }
 
+    if (action === 'enter') {
+      if (activeInput?.tagName === 'TEXTAREA') {
+        const start = activeInput.selectionStart ?? activeInput.value.length;
+        const end = activeInput.selectionEnd ?? activeInput.value.length;
+        const text = activeInput.value;
+        const nextValue = text.slice(0, start) + '\n' + text.slice(end);
+        const nextCursor = start + 1;
+        applyValueToReactInput(activeInput, nextValue);
+        activeInput.focus();
+        requestAnimationFrame(() => {
+          try {
+            activeInput.setSelectionRange(nextCursor, nextCursor);
+          } catch {
+            // Ignore
+          }
+        });
+        return;
+      }
+      onEnterInInput?.();
+      return;
+    }
+
     if (!activeInput) return;
 
     const start = activeInput.selectionStart ?? activeInput.value.length;
@@ -61,14 +83,6 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     } else if (action === 'space') {
       nextValue = text.slice(0, start) + ' ' + text.slice(end);
       nextCursor = start + 1;
-    } else if (action === 'enter') {
-      if (activeInput.tagName === 'TEXTAREA') {
-        nextValue = text.slice(0, start) + '\n' + text.slice(end);
-        nextCursor = start + 1;
-      } else {
-        onEnterInInput?.();
-        return;
-      }
     } else {
       nextValue = text.slice(0, start) + action + text.slice(end);
       nextCursor = start + action.length;
@@ -113,9 +127,9 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   return (
     <section
       aria-label="On-screen keyboard"
-      className="mt-6 rounded-xl bg-slate-200/80 border border-slate-300 p-3 sm:p-4"
+      className="mt-4 rounded-xl bg-slate-200/80 border border-slate-300 p-2.5 sm:p-3.5"
     >
-      <div className="flex items-center justify-between gap-3 mb-2.5">
+      <div className="flex items-center justify-between gap-3 mb-2">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 min-w-0">
           <KeyboardIcon className="w-4 h-4 shrink-0 text-slate-600" />
           <span className="truncate">
