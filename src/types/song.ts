@@ -1,11 +1,11 @@
-export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type StudentClass = '3A' | '3B' | '3C' | '3D' | '3E';
 
 export type SongTempo = 'slow' | 'medium' | 'fast';
 
 export interface SongFormData {
-  studentClass: StudentClass;
+  studentClass: StudentClass | '';
   groupName: string;
   groupSize: number;
   studentNames: string[];
@@ -15,7 +15,7 @@ export interface SongFormData {
   feeling: string;
   instruments: string[];
   genre: string;
-  tempo: SongTempo;
+  tempo: SongTempo | '';
   action: string;
   adjective: string;
   vocalStyle: string;
@@ -61,7 +61,8 @@ export const GROUP_OPTIONS_3B_TO_3E = [
   'Group 9',
 ] as const;
 
-export function getGroupOptionsForClass(studentClass: StudentClass): readonly string[] {
+export function getGroupOptionsForClass(studentClass: StudentClass | ''): readonly string[] {
+  if (!studentClass) return [];
   return studentClass === '3A' ? GROUP_OPTIONS_3A : GROUP_OPTIONS_3B_TO_3E;
 }
 
@@ -75,7 +76,8 @@ export interface TurnTaskDefinition {
     | 'words_and_voice'
     | 'details_and_title'
     | 'lyric_studio'
-    | 'final_share';
+    | 'padlet_share'
+    | 'listen_song';
   title: string;
   instruction: string;
 }
@@ -86,49 +88,56 @@ export const TURN_TASKS: readonly TurnTaskDefinition[] = [
     wizardStep: 1,
     subTask: 'group_setup',
     title: 'Pick Class, Group & Teammate Names',
-    instruction: 'Choose your class, select your group, type everyone’s names, and enter Teacher Password 1.',
+    instruction: 'Choose your class, select your group, type everyone’s names, and ask your teacher to unlock Part 2!',
   },
   {
     turnIndex: 1,
     wizardStep: 2,
     subTask: 'story_scene_mood',
     title: 'Choose Character, Story Place & Mood',
-    instruction: 'Pick which Bremen character your song is about, where the scene happens, how listeners should feel, and enter Teacher Password 2.',
+    instruction: 'Pick which Bremen character your song is about, where the scene happens, how listeners should feel, and ask your teacher to unlock Part 3!',
   },
   {
     turnIndex: 2,
     wizardStep: 3,
     subTask: 'band_style_speed',
     title: 'Pick Instruments, Genre & Speed',
-    instruction: 'Pick up to 3 instruments, choose a musical genre and speed, then enter Teacher Password 3.',
+    instruction: 'Pick up to 4 instruments, choose a musical genre and speed, then ask your teacher to unlock Part 4!',
   },
   {
     turnIndex: 3,
     wizardStep: 4,
     subTask: 'words_and_voice',
     title: 'Choose Action, Describing Word & Singing Voice',
-    instruction: 'Pick a strong action verb, a colourful adjective, and who sings your song, then enter Teacher Password 4.',
+    instruction: 'Pick a strong action verb, a colourful adjective, and who sings your song, then ask your teacher to unlock Part 5!',
   },
   {
     turnIndex: 4,
     wizardStep: 5,
     subTask: 'details_and_title',
     title: 'Add Activity, Chorus Hook & Song Title',
-    instruction: 'Tell what your character loves doing, pick a chorus hook, choose a song title, and enter Teacher Password 5.',
+    instruction: 'Tell what your character loves doing, pick a chorus hook, choose a song title, and ask your teacher to unlock Lyric Studio!',
   },
   {
     turnIndex: 5,
     wizardStep: 6,
     subTask: 'lyric_studio',
-    title: 'Shape Your Song Lyrics & Create 30s Song',
-    instruction: 'Edit your song lyrics together, click Done Editing when ready, and create your final 30-second song!',
+    title: 'Shape Your Song Lyrics & Submit to Teacher',
+    instruction: 'Edit your song lyrics together, click Done Editing, then submit your song to your teacher to create the music!',
   },
   {
     turnIndex: 6,
     wizardStep: 7,
-    subTask: 'final_share',
-    title: 'Listen, Download & Share on Padlet',
-    instruction: 'Listen to your final 30-second song together, download the track, and share your work on Padlet!',
+    subTask: 'padlet_share',
+    title: 'Post on Padlet & Unlock Your Song',
+    instruction: 'Copy and post your lyrics and prompt onto Padlet, confirm your post, and ask your teacher to unlock Part 8 so you can hear your song!',
+  },
+  {
+    turnIndex: 7,
+    wizardStep: 8,
+    subTask: 'listen_song',
+    title: 'Listen to Your Finished Song',
+    instruction: 'Listen to your group’s 30-second Bremen song together and celebrate!',
   },
 ] as const;
 
@@ -141,7 +150,7 @@ export const CHARACTER_OPTIONS = [
   { value: 'Robber', label: 'Robber', hint: 'Sneaky thief in the forest cottage' },
   { value: 'Farmer', label: 'Farmer', hint: 'Busy owner working on the farm' },
   { value: 'Master', label: 'Master', hint: 'Strict owner back at home' },
-  { value: 'Mistress', label: 'Mistress', hint: 'House owner who gets a big fright' },
+  { value: 'Mistress', label: 'Mistress', hint: 'Owner the animal left behind' },
 ] as const;
 
 export const SETTING_OPTIONS = [
@@ -271,13 +280,149 @@ export const TEMPO_OPTIONS: ReadonlyArray<{ value: SongTempo; label: string; hin
   { value: 'fast', label: 'Fast & Bouncy', hint: 'Exciting dance & chase speed', multiplier: 1.16 },
 ];
 
-export const VOCAL_STYLE_OPTIONS = [
-  { value: 'Kids Choir', label: 'Cheerful Kids Choir', hint: 'A happy group of P3 friends singing together' },
-  { value: 'Pop Singer', label: 'Clear Solo Singer', hint: 'One bright, expressive lead voice' },
-  { value: 'Storyteller', label: 'Musical Storyteller', hint: 'Expressive theatre voice telling the tale' },
-  { value: 'Group Chant', label: 'Fun Chant & Rap', hint: 'Rhythmic group shouts and call-and-response' },
-  { value: 'Instrumental', label: 'Instrumental Only', hint: 'Pure music with zero singing voices' },
+export interface VocalStyleOption {
+  value: string;
+  label: string;
+  hint: string;
+  lyriaDesc: string;
+}
+
+export const VOCAL_STYLE_OPTIONS: readonly VocalStyleOption[] = [
+  {
+    value: 'Character Solo',
+    label: 'Character Solo Singer',
+    hint: 'One bright expressive voice singing in character',
+    lyriaDesc: 'Performed by a clear, charismatic lead vocalist singing right inside the character’s story.',
+  },
+  {
+    value: 'Bremen Animal Quartet',
+    label: 'Bremen Animal Quartet',
+    hint: 'Donkey, Dog, Cat & Rooster singing in 4-part harmony',
+    lyriaDesc: 'Performed by four lively animal-band voices trading lines and joining in joyful harmony.',
+  },
+  {
+    value: 'Kids Choir',
+    label: 'Cheerful P3 Kids Choir',
+    hint: 'A happy group of classmates singing together',
+    lyriaDesc: 'Performed by a cheerful, clear children’s choir singing in unison with bright energy.',
+  },
+  {
+    value: 'Musical Theatre Duet',
+    label: 'Musical Theatre Duet',
+    hint: 'Two storybook singers acting out the scene together',
+    lyriaDesc: 'Performed as a lively two-voice Broadway musical theatre duet acting out the scene.',
+  },
+  {
+    value: 'Town Parade Chorus',
+    label: 'Town Parade Chorus',
+    hint: 'Big celebratory group voices made for a Bremen stage',
+    lyriaDesc: 'Performed by a bold, celebratory town festival chorus with triumphant chorus lift.',
+  },
+  {
+    value: 'Group Chant',
+    label: 'Rhythm Chant & Call-Response',
+    hint: 'Playful rhythmic shouts, claps, and group echoes',
+    lyriaDesc: 'Performed with energetic kid-friendly group chants, claps, and catchy call-and-response vocals.',
+  },
+  {
+    value: 'Storyteller',
+    label: 'Warm Fairytale Storyteller',
+    hint: 'Expressive narrator voice singing the whole adventure',
+    lyriaDesc: 'Performed by a warm, expressive storybook narrator voice that brings the scene alive.',
+  },
 ] as const;
+
+const CHARACTER_VOCAL_CUSTOMIZATIONS: Record<
+  string,
+  { soloLabel: string; soloHint: string; soloLyria: string }
+> = {
+  Donkey: {
+    soloLabel: 'Donkey’s Brave Solo Voice',
+    soloHint: 'Steady, warm lead voice dreaming of playing in Bremen',
+    soloLyria: 'Performed by a warm, determined young solo singer portraying the hardworking donkey heading to Bremen.',
+  },
+  Dog: {
+    soloLabel: 'Dog’s Friendly Big Voice',
+    soloHint: 'Bold, loyal lead singer with playful bounce',
+    soloLyria: 'Performed by an upbeat, loyal young lead vocalist portraying the cheerful hound dog.',
+  },
+  Cat: {
+    soloLabel: 'Cat’s Smooth Midnight Voice',
+    soloHint: 'Clever, silky singer made for sneaky night tunes',
+    soloLyria: 'Performed by a clever, smooth solo singer portraying the bright-eyed cat singing through the night.',
+  },
+  Rooster: {
+    soloLabel: 'Rooster’s High Morning Solo',
+    soloHint: 'Bright, soaring show-off voice that wakes the whole town',
+    soloLyria: 'Performed by a bright, soaring young soloist with proud cock-a-doodle-doo energy.',
+  },
+  'Bremen Band': {
+    soloLabel: 'Four Friends Band Lead & Backing',
+    soloHint: 'Lead band singer backed by the whole animal troupe',
+    soloLyria: 'Performed by an energetic young band leader backed by Donkey, Dog, Cat, and Rooster harmonies.',
+  },
+  Robber: {
+    soloLabel: 'Sneaky Robber Lead Singer',
+    soloHint: 'Cheeky, dramatic voice from the forest hideout',
+    soloLyria: 'Performed by a playful, cheeky pantomime-style villain singer from the forest cottage.',
+  },
+  Farmer: {
+    soloLabel: 'Farmer’s Barn-Dance Lead Voice',
+    soloHint: 'Hearty, cheerful countryside singer out on the farm',
+    soloLyria: 'Performed by a hearty, cheerful folk-style solo singer on the sunny farm.',
+  },
+  Master: {
+    soloLabel: 'Master’s Dramatic Solo Voice',
+    soloHint: 'Big, booming theatrical voice from back home',
+    soloLyria: 'Performed by a bold, dramatic storybook solo voice with clear enunciation.',
+  },
+  Mistress: {
+    soloLabel: 'Mistress’s Expressive Voice',
+    soloHint: 'Clear, lively storytelling voice full of big surprises',
+    soloLyria: 'Performed by a bright, expressive theatrical singer full of dramatic surprise.',
+  },
+};
+
+export function getVocalStyleOptions(character: string, setting: string): VocalStyleOption[] {
+  const charMeta = CHARACTER_VOCAL_CUSTOMIZATIONS[character];
+  const settingLower = (setting || 'On the Road to Bremen').toLowerCase();
+
+  return VOCAL_STYLE_OPTIONS.map((opt) => {
+    if (opt.value === 'Character Solo' && charMeta) {
+      return {
+        value: 'Character Solo',
+        label: charMeta.soloLabel,
+        hint: `${charMeta.soloHint} (${setting || 'Bremen'})`,
+        lyriaDesc: `${charMeta.soloLyria} Set ${settingLower}.`,
+      };
+    }
+    if (opt.value === 'Musical Theatre Duet') {
+      const charDisplay = character === 'Bremen Band' ? 'the Bremen friends' : `the ${character.toLowerCase()}`;
+      return {
+        ...opt,
+        hint: `Two expressive singers acting with ${charDisplay} ${settingLower}`,
+        lyriaDesc: `${opt.lyriaDesc} Scene features ${charDisplay} ${settingLower}.`,
+      };
+    }
+    if (opt.value === 'Group Chant' && (character === 'Robber' || setting.includes('Robbers') || setting.includes('Forest'))) {
+      return {
+        ...opt,
+        label: 'Sneaky Forest & Cottage Chant',
+        hint: 'Cheeky whispered echoes, claps, and bold group shouts!',
+        lyriaDesc: 'Performed with playful sneaky whispers, clapping call-and-response chants, and energetic chorus shouts.',
+      };
+    }
+    if (opt.value === 'Town Parade Chorus' && (setting.includes('Stage') || setting.includes('Road'))) {
+      return {
+        ...opt,
+        label: 'Bremen Town Stage Chorus',
+        hint: 'Big cheering festival crowd singing your chorus loud and proud',
+        lyriaDesc: 'Performed by a big triumphant town-square festival chorus ready for stage applause.',
+      };
+    }
+    return opt;
+  });
+}
 
 export const ACTION_OPTIONS = [
   { value: 'braying', label: 'Braying (like a donkey)', group: 'Animal Sounds' },

@@ -797,10 +797,6 @@ export async function renderBrowserBackingTrack(
   const hasAcoustic = instruments.includes('acoustic guitar');
   const hasElectric = instruments.includes('electric guitar');
   const hasUkulele = instruments.includes('ukulele');
-  const hasXylophone = instruments.includes('xylophone');
-  const hasViolin = instruments.includes('violin');
-  const hasFlute = instruments.includes('flute');
-  const hasTrumpet = instruments.includes('trumpet');
   const hasSynth = instruments.includes('synthesizer');
 
   const beatSec = 60 / effectiveBpm;

@@ -2,44 +2,44 @@
   "entities": {
     "Submission": {
       "title": "Song Submission",
-      "description": "A student group's final saved song metadata, lyrics, and chunked audio descriptor.",
+      "description": "A student group's final saved song metadata, lyrics, and chunked audio descriptor created by the teacher.",
       "type": "object",
       "properties": {
         "studentClass": {
           "type": "string",
           "enum": ["3A", "3B", "3C", "3D", "3E"],
-          "maxLength": 10,
-          "description": "Primary 3 class identifier"
+          "maxLength": 10
         },
         "groupName": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 80,
-          "description": "Student group name"
+          "maxLength": 80
         },
         "groupMembers": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200,
-          "description": "Names of students in the group"
+          "maxLength": 200
         },
         "songTitle": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 120,
-          "description": "Title of the student song"
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Standardized Class - Group Name - Song Title label"
         },
         "lyrics": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 5000,
-          "description": "Final song lyrics text"
+          "maxLength": 5000
         },
         "aiPrompt": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 1500,
-          "description": "AI music generator prompt"
+          "maxLength": 1500
         },
         "character": {
           "type": "string",
@@ -49,8 +49,7 @@
         "setting": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 60,
-          "description": "Bremen story setting chosen by students"
+          "maxLength": 60
         },
         "feeling": {
           "type": "string",
@@ -65,18 +64,31 @@
         "tempo": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 20,
-          "description": "Song speed (slow, medium, fast)"
+          "maxLength": 20
         },
         "vocalStyle": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 40,
-          "description": "Singing voice style"
+          "maxLength": 40
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adjective": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "storyHook": {
+          "type": "string",
+          "maxLength": 200
         },
         "instruments": {
-          "type": "array",
-          "description": "Up to 3 selected instruments"
+          "type": "array"
         },
         "audioSource": {
           "type": "string",
@@ -87,21 +99,25 @@
           "type": "string",
           "minLength": 6,
           "maxLength": 60,
-          "pattern": "^audio/",
-          "description": "MIME type of the saved audio file (e.g. audio/mpeg)"
+          "pattern": "^audio/"
         },
         "chunkCount": {
-          "type": "integer",
-          "description": "Number of Base64 audio chunks stored in the audioChunks subcollection (1 to 20)"
+          "type": "integer"
         },
         "draftCount": {
-          "type": "integer",
-          "description": "Number of final track generations (1)"
+          "type": "integer"
+        },
+        "releaseToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of saved final song"
+          "format": "date-time"
         }
       },
       "required": [
@@ -124,42 +140,149 @@
     },
     "AudioChunk": {
       "title": "Audio Chunk",
-      "description": "Base64-encoded chunk of a student group's final MP3/WAV audio file stored safely under 1MB per document.",
+      "description": "Base64-encoded chunk of a final MP3/WAV audio file stored safely under 1MB per document.",
       "type": "object",
       "properties": {
         "submissionId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Parent submission ID"
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "chunkIndex": {
-          "type": "integer",
-          "description": "Zero-based order index of the audio chunk (0 to 19)"
+          "type": "integer"
         },
         "data": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 500000,
-          "description": "Base64 chunk payload"
+          "maxLength": 500000
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp matching submission creation"
+          "format": "date-time"
+        }
+      },
+      "required": ["submissionId", "chunkIndex", "data", "createdAt"]
+    },
+    "SongRelease": {
+      "title": "Published Student Song Release",
+      "description": "Token-scoped non-PII release document allowing student groups and authorized lounges to stream the finished MP3.",
+      "type": "object",
+      "properties": {
+        "releaseToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "songTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lyrics": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "aiPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "character": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "setting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "feeling": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tempo": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "vocalStyle": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "instruments": {
+          "type": "array"
+        },
+        "audioSource": {
+          "type": "string",
+          "enum": ["browser-test", "lyria-ai"],
+          "maxLength": 20
+        },
+        "audioMimeType": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^audio/"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ready"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
+        "releaseToken",
         "submissionId",
-        "chunkIndex",
-        "data",
+        "studentClass",
+        "groupName",
+        "songTitle",
+        "lyrics",
+        "aiPrompt",
+        "character",
+        "feeling",
+        "genre",
+        "instruments",
+        "audioSource",
+        "audioMimeType",
+        "chunkCount",
+        "status",
         "createdAt"
       ]
     },
     "LiveSession": {
       "title": "Live Student Screen Session",
-      "description": "Real-time classroom progress snapshot from each student tablet for the Teacher Live Monitor.",
+      "description": "Real-time classroom progress and submission queue snapshot from each student tablet.",
       "type": "object",
       "properties": {
         "sessionId": {
@@ -182,13 +305,16 @@
           "maxLength": 200
         },
         "groupSize": {
-          "type": "integer",
-          "description": "Number of students in the group (1 to 6)"
+          "type": "integer"
         },
         "activeTurn": {
           "type": "string",
-          "maxLength": 60,
-          "description": "Student letter and name currently holding the shared tablet"
+          "maxLength": 60
+        },
+        "uiStage": {
+          "type": "string",
+          "enum": ["select_size", "confirm_student_a", "wizard"],
+          "maxLength": 30
         },
         "currentStep": {
           "type": "integer"
@@ -229,9 +355,28 @@
         "instruments": {
           "type": "array"
         },
+        "action": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adjective": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "storyHook": {
+          "type": "string",
+          "maxLength": 200
+        },
         "songTitle": {
           "type": "string",
           "maxLength": 120
+        },
+        "touchedFields": {
+          "type": "array"
         },
         "lyricsPreview": {
           "type": "string",
@@ -241,11 +386,46 @@
           "type": "string",
           "maxLength": 1500
         },
+        "queueStatus": {
+          "type": "string",
+          "enum": ["drafting", "submitted", "generating", "ready", "error"],
+          "maxLength": 20
+        },
+        "claimToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "resumeCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "padletConfirmed": {
+          "type": "boolean"
+        },
+        "submittedAtMs": {
+          "type": "integer"
+        },
+        "queueError": {
+          "type": "string",
+          "maxLength": 300
+        },
         "audioGenerated": {
           "type": "boolean"
         },
         "savedToVault": {
           "type": "boolean"
+        },
+        "pendingUnlockStep": {
+          "type": "integer"
+        },
+        "teacherUnlockedStep": {
+          "type": "integer"
         },
         "createdAt": {
           "type": "string",
@@ -261,6 +441,7 @@
         "studentClass",
         "groupName",
         "groupMembers",
+        "uiStage",
         "currentStep",
         "unlockedStep",
         "character",
@@ -270,13 +451,367 @@
         "tempo",
         "vocalStyle",
         "instruments",
+        "action",
+        "adjective",
+        "detail",
+        "storyHook",
         "songTitle",
+        "touchedFields",
         "lyricsPreview",
         "promptPreview",
+        "queueStatus",
+        "claimToken",
+        "submissionId",
+        "resumeCode",
+        "padletConfirmed",
         "audioGenerated",
         "savedToVault",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "SavedDraft": {
+      "title": "Multi-Day Group Resume Draft",
+      "description": "Cloud draft allowing a student group to resume unfinished songwriting on another day using Class + Group + 4-digit Resume Code.",
+      "type": "object",
+      "properties": {
+        "draftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "groupSize": {
+          "type": "integer"
+        },
+        "studentNames": {
+          "type": "array"
+        },
+        "groupMembers": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "currentStep": {
+          "type": "integer"
+        },
+        "unlockedStep": {
+          "type": "integer"
+        },
+        "currentTurnIndex": {
+          "type": "integer"
+        },
+        "unlockedTurnIndex": {
+          "type": "integer"
+        },
+        "character": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "setting": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "feeling": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "genre": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tempo": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "vocalStyle": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "instruments": {
+          "type": "array"
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adjective": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "storyHook": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "songTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "touchedFields": {
+          "type": "array"
+        },
+        "lyricsText": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "promptText": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "claimToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "padletConfirmed": {
+          "type": "boolean"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "draftId",
+        "resumeCode",
+        "studentClass",
+        "groupName",
+        "groupSize",
+        "studentNames",
+        "groupMembers",
+        "currentStep",
+        "unlockedStep",
+        "currentTurnIndex",
+        "unlockedTurnIndex",
+        "character",
+        "setting",
+        "feeling",
+        "genre",
+        "tempo",
+        "vocalStyle",
+        "instruments",
+        "action",
+        "adjective",
+        "detail",
+        "storyHook",
+        "songTitle",
+        "touchedFields",
+        "lyricsText",
+        "promptText",
+        "claimToken",
+        "sessionId",
+        "padletConfirmed",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MusicLounge": {
+      "title": "Classroom Music Lounge",
+      "description": "Teacher-published shareable classroom radio playlist.",
+      "type": "object",
+      "properties": {
+        "loungeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "targetClass": {
+          "type": "string",
+          "enum": ["ALL", "3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10
+        },
+        "hideStudentNames": {
+          "type": "boolean"
+        },
+        "showLyrics": {
+          "type": "boolean"
+        },
+        "trackCount": {
+          "type": "integer"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "loungeId",
+        "title",
+        "targetClass",
+        "hideStudentNames",
+        "trackCount",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoungeTrack": {
+      "title": "Music Lounge Track",
+      "description": "Playlist entry inside a MusicLounge referencing a SongRelease token.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loungeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "releaseToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "integer"
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["3A", "3B", "3C", "3D", "3E"],
+          "maxLength": 10
+        },
+        "groupName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "groupMembersDisplay": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "songTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "character": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "setting": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "feeling": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "genre": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tempo": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "vocalStyle": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "instruments": {
+          "type": "array"
+        },
+        "lyrics": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "audioSource": {
+          "type": "string",
+          "enum": ["browser-test", "lyria-ai"],
+          "maxLength": 20
+        },
+        "audioMimeType": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^audio/"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "trackId",
+        "loungeId",
+        "submissionId",
+        "releaseToken",
+        "orderIndex",
+        "studentClass",
+        "groupName",
+        "groupMembersDisplay",
+        "songTitle",
+        "character",
+        "feeling",
+        "genre",
+        "instruments",
+        "lyrics",
+        "audioSource",
+        "audioMimeType",
+        "chunkCount",
+        "createdAt"
       ]
     },
     "AdminUser": {
@@ -292,35 +827,96 @@
       "required": ["email"]
     },
     "ClassroomConfig": {
-      "title": "Classroom Reset Config",
-      "description": "Single global control document storing the latest teacher-triggered reset epoch so shared student tablets revert to defaults between classes.",
+      "title": "Classroom Global Control Config",
+      "description": "Single global control document storing reset epoch, active UI version (v1/v2), unified colour theme, V2 sound effects flag, and student Continue Saved Song gate.",
       "type": "object",
       "properties": {
         "resetNonce": {
-          "type": "integer",
-          "description": "Epoch millisecond timestamp of the latest teacher reset broadcast"
+          "type": "integer"
+        },
+        "uiVersion": {
+          "type": "string",
+          "enum": ["v1", "v2"],
+          "maxLength": 10
+        },
+        "uiTheme": {
+          "type": "string",
+          "enum": ["storybook", "ocean", "sunset", "studio"],
+          "maxLength": 20
+        },
+        "v2SoundEffects": {
+          "type": "boolean"
+        },
+        "allowContinueSavedSong": {
+          "type": "boolean"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of the latest reset"
+          "format": "date-time"
         }
       },
       "required": ["resetNonce", "updatedAt"]
+    },
+    "TabletUnlock": {
+      "title": "Remote Teacher Step Unlock",
+      "description": "Token-scoped non-PII unlock record allowing teacher to remotely unlock a student group's next wizard step without any student passwords.",
+      "type": "object",
+      "properties": {
+        "claimToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unlockedStep": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["claimToken", "sessionId", "unlockedStep", "updatedAt"]
     }
   },
   "firestore": {
     "/submissions/{submissionId}": {
       "schema": { "$ref": "#/entities/Submission" },
-      "description": "Central metadata store of final saved student songs."
+      "description": "Teacher-managed archive of completed student songs."
     },
     "/submissions/{submissionId}/audioChunks/{chunkId}": {
       "schema": { "$ref": "#/entities/AudioChunk" },
       "description": "Chunked Base64 audio segments belonging to a saved student song."
     },
+    "/songReleases/{releaseToken}": {
+      "schema": { "$ref": "#/entities/SongRelease" },
+      "description": "Token-gated release metadata for student playback and radio lounges."
+    },
+    "/songReleases/{releaseToken}/audioChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "Chunked Base64 audio segments for student playback and radio lounges."
+    },
     "/liveSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/LiveSession" },
-      "description": "Real-time student tablet progress snapshots for the Teacher Live Monitor."
+      "description": "Real-time student tablet progress snapshots and creation queue state."
+    },
+    "/savedDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/SavedDraft" },
+      "description": "Multi-day resume drafts keyed by Class, Group, and 4-digit code."
+    },
+    "/musicLounges/{loungeId}": {
+      "schema": { "$ref": "#/entities/MusicLounge" },
+      "description": "Shareable classroom Music Lounge / Radio playlists."
+    },
+    "/musicLounges/{loungeId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/LoungeTrack" },
+      "description": "Individual song entries inside a published Music Lounge."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
@@ -328,7 +924,11 @@
     },
     "/classroomConfig/{configId}": {
       "schema": { "$ref": "#/entities/ClassroomConfig" },
-      "description": "Shared classroom reset broadcast document (`global`)."
+      "description": "Shared classroom reset broadcast document (global)."
+    },
+    "/tabletUnlocks/{claimToken}": {
+      "schema": { "$ref": "#/entities/TabletUnlock" },
+      "description": "Token-scoped non-PII remote teacher step unlock record for student tablets."
     }
   }
 }

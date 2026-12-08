@@ -12,6 +12,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidClaimId(id) {
+      return id is string && id.size() >= 20 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -38,7 +42,7 @@ service cloud.firestore {
 
     function isValidInstrumentList(list) {
       return list is list &&
-        list.size() <= 3 &&
+        list.size() <= 4 &&
         list.hasOnly([
           'piano',
           'acoustic guitar',
@@ -55,6 +59,12 @@ service cloud.firestore {
         ]);
     }
 
+    function isValidStringList(list, maxLen) {
+      return list is list &&
+        list.size() <= maxLen &&
+        (list.size() == 0 || (list[0] is string && list[0].size() <= 60));
+    }
+
     function isValidAdmin(data) {
       return data.keys().hasAll(['email']) &&
         data.keys().hasOnly(['email']) &&
@@ -65,10 +75,21 @@ service cloud.firestore {
 
     function isValidClassroomConfig(data) {
       return data.keys().hasAll(['resetNonce', 'updatedAt']) &&
-        data.keys().hasOnly(['resetNonce', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'resetNonce',
+          'uiVersion',
+          'uiTheme',
+          'v2SoundEffects',
+          'allowContinueSavedSong',
+          'updatedAt'
+        ]) &&
         data.resetNonce is int &&
         data.resetNonce >= 0 &&
-        data.resetNonce <= 9999999999999;
+        data.resetNonce <= 9999999999999 &&
+        (!('uiVersion' in data) || data.uiVersion in ['v1', 'v2']) &&
+        (!('uiTheme' in data) || data.uiTheme in ['storybook', 'ocean', 'sunset', 'studio']) &&
+        (!('v2SoundEffects' in data) || data.v2SoundEffects is bool) &&
+        (!('allowContinueSavedSong' in data) || data.allowContinueSavedSong is bool);
     }
 
     function isValidSubmission(data) {
@@ -94,6 +115,99 @@ service cloud.firestore {
         'groupName',
         'groupMembers',
         'songTitle',
+        'displayName',
+        'lyrics',
+        'aiPrompt',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'action',
+        'adjective',
+        'detail',
+        'storyHook',
+        'instruments',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'draftCount',
+        'releaseToken',
+        'createdByEmail',
+        'createdAt'
+      ]) &&
+      data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
+      data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+      data.groupMembers is string && data.groupMembers.size() >= 1 && data.groupMembers.size() <= 200 &&
+      data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 120 &&
+      (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 240)) &&
+      data.lyrics is string && data.lyrics.size() >= 1 && data.lyrics.size() <= 5000 &&
+      data.aiPrompt is string && data.aiPrompt.size() >= 1 && data.aiPrompt.size() <= 1500 &&
+      data.character is string && data.character.size() >= 1 && data.character.size() <= 40 &&
+      (!('setting' in data) || (data.setting is string && data.setting.size() >= 1 && data.setting.size() <= 60)) &&
+      data.feeling is string && data.feeling.size() >= 1 && data.feeling.size() <= 40 &&
+      data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+      (!('tempo' in data) || (data.tempo is string && data.tempo.size() >= 1 && data.tempo.size() <= 20)) &&
+      (!('vocalStyle' in data) || (data.vocalStyle is string && data.vocalStyle.size() >= 1 && data.vocalStyle.size() <= 40)) &&
+      (!('action' in data) || (data.action is string && data.action.size() <= 40)) &&
+      (!('adjective' in data) || (data.adjective is string && data.adjective.size() <= 40)) &&
+      (!('detail' in data) || (data.detail is string && data.detail.size() <= 200)) &&
+      (!('storyHook' in data) || (data.storyHook is string && data.storyHook.size() <= 200)) &&
+      (!('releaseToken' in data) || (data.releaseToken is string && data.releaseToken.size() <= 128)) &&
+      (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 200)) &&
+      isValidInstrumentList(data.instruments) &&
+      data.audioSource in ['browser-test', 'lyria-ai'] &&
+      data.audioMimeType is string && data.audioMimeType.size() >= 6 && data.audioMimeType.size() <= 60 &&
+      data.audioMimeType.matches('^audio/.*') &&
+      data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20 &&
+      data.draftCount is int && data.draftCount >= 1 && data.draftCount <= 3;
+    }
+
+    function isValidAudioChunk(data, parentId) {
+      return data.keys().hasAll([
+        'submissionId',
+        'chunkIndex',
+        'data',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'submissionId',
+        'chunkIndex',
+        'data',
+        'createdAt'
+      ]) &&
+      isValidId(data.submissionId) &&
+      data.submissionId == parentId &&
+      data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 20 &&
+      data.data is string && data.data.size() >= 1 && data.data.size() <= 500000;
+    }
+
+    function isValidSongRelease(data, releaseToken) {
+      return data.keys().hasAll([
+        'releaseToken',
+        'submissionId',
+        'studentClass',
+        'groupName',
+        'songTitle',
+        'lyrics',
+        'aiPrompt',
+        'character',
+        'feeling',
+        'genre',
+        'instruments',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'status',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'releaseToken',
+        'submissionId',
+        'studentClass',
+        'groupName',
+        'songTitle',
         'lyrics',
         'aiPrompt',
         'character',
@@ -106,12 +220,14 @@ service cloud.firestore {
         'audioSource',
         'audioMimeType',
         'chunkCount',
-        'draftCount',
+        'status',
         'createdAt'
       ]) &&
+      isValidClaimId(data.releaseToken) &&
+      data.releaseToken == releaseToken &&
+      isValidId(data.submissionId) &&
       data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
       data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
-      data.groupMembers is string && data.groupMembers.size() >= 1 && data.groupMembers.size() <= 200 &&
       data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 120 &&
       data.lyrics is string && data.lyrics.size() >= 1 && data.lyrics.size() <= 5000 &&
       data.aiPrompt is string && data.aiPrompt.size() >= 1 && data.aiPrompt.size() <= 1500 &&
@@ -126,26 +242,7 @@ service cloud.firestore {
       data.audioMimeType is string && data.audioMimeType.size() >= 6 && data.audioMimeType.size() <= 60 &&
       data.audioMimeType.matches('^audio/.*') &&
       data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20 &&
-      data.draftCount is int && data.draftCount >= 1 && data.draftCount <= 3;
-    }
-
-    function isValidAudioChunk(data, submissionId) {
-      return data.keys().hasAll([
-        'submissionId',
-        'chunkIndex',
-        'data',
-        'createdAt'
-      ]) &&
-      data.keys().hasOnly([
-        'submissionId',
-        'chunkIndex',
-        'data',
-        'createdAt'
-      ]) &&
-      isValidId(data.submissionId) &&
-      data.submissionId == submissionId &&
-      data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 20 &&
-      data.data is string && data.data.size() >= 1 && data.data.size() <= 500000;
+      data.status in ['ready'];
     }
 
     function isValidLiveSession(data, sessionId) {
@@ -154,6 +251,7 @@ service cloud.firestore {
         'studentClass',
         'groupName',
         'groupMembers',
+        'uiStage',
         'currentStep',
         'unlockedStep',
         'character',
@@ -163,9 +261,19 @@ service cloud.firestore {
         'tempo',
         'vocalStyle',
         'instruments',
+        'action',
+        'adjective',
+        'detail',
+        'storyHook',
         'songTitle',
+        'touchedFields',
         'lyricsPreview',
         'promptPreview',
+        'queueStatus',
+        'claimToken',
+        'submissionId',
+        'resumeCode',
+        'padletConfirmed',
         'audioGenerated',
         'savedToVault',
         'createdAt',
@@ -178,6 +286,7 @@ service cloud.firestore {
         'groupMembers',
         'groupSize',
         'activeTurn',
+        'uiStage',
         'currentStep',
         'unlockedStep',
         'character',
@@ -187,11 +296,25 @@ service cloud.firestore {
         'tempo',
         'vocalStyle',
         'instruments',
+        'action',
+        'adjective',
+        'detail',
+        'storyHook',
         'songTitle',
+        'touchedFields',
         'lyricsPreview',
         'promptPreview',
+        'queueStatus',
+        'claimToken',
+        'submissionId',
+        'resumeCode',
+        'padletConfirmed',
+        'submittedAtMs',
+        'queueError',
         'audioGenerated',
         'savedToVault',
+        'pendingUnlockStep',
+        'teacherUnlockedStep',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -202,8 +325,9 @@ service cloud.firestore {
       data.groupMembers is string && data.groupMembers.size() <= 200 &&
       (!('groupSize' in data) || (data.groupSize is int && data.groupSize >= 1 && data.groupSize <= 6)) &&
       (!('activeTurn' in data) || (data.activeTurn is string && data.activeTurn.size() <= 60)) &&
-      data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 7 &&
-      data.unlockedStep is int && data.unlockedStep >= 1 && data.unlockedStep <= 7 &&
+      data.uiStage in ['select_size', 'confirm_student_a', 'wizard'] &&
+      data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 8 &&
+      data.unlockedStep is int && data.unlockedStep >= 1 && data.unlockedStep <= 8 &&
       data.character is string && data.character.size() >= 1 && data.character.size() <= 40 &&
       data.setting is string && data.setting.size() >= 1 && data.setting.size() <= 60 &&
       data.feeling is string && data.feeling.size() >= 1 && data.feeling.size() <= 40 &&
@@ -211,11 +335,249 @@ service cloud.firestore {
       data.tempo is string && data.tempo.size() >= 1 && data.tempo.size() <= 20 &&
       data.vocalStyle is string && data.vocalStyle.size() >= 1 && data.vocalStyle.size() <= 40 &&
       isValidInstrumentList(data.instruments) &&
+      data.action is string && data.action.size() <= 40 &&
+      data.adjective is string && data.adjective.size() <= 40 &&
+      data.detail is string && data.detail.size() <= 200 &&
+      data.storyHook is string && data.storyHook.size() <= 200 &&
       data.songTitle is string && data.songTitle.size() <= 120 &&
+      isValidStringList(data.touchedFields, 20) &&
       data.lyricsPreview is string && data.lyricsPreview.size() <= 5000 &&
       data.promptPreview is string && data.promptPreview.size() <= 1500 &&
+      data.queueStatus in ['drafting', 'submitted', 'generating', 'ready', 'error'] &&
+      isValidClaimId(data.claimToken) &&
+      data.submissionId is string && data.submissionId.size() <= 128 &&
+      data.resumeCode is string && data.resumeCode.size() <= 20 &&
+      data.padletConfirmed is bool &&
+      (!('submittedAtMs' in data) || (data.submittedAtMs is int && data.submittedAtMs >= 0 && data.submittedAtMs <= 9999999999999)) &&
+      (!('queueError' in data) || (data.queueError is string && data.queueError.size() <= 300)) &&
       data.audioGenerated is bool &&
-      data.savedToVault is bool;
+      data.savedToVault is bool &&
+      (!('pendingUnlockStep' in data) || (data.pendingUnlockStep is int && data.pendingUnlockStep >= 0 && data.pendingUnlockStep <= 8)) &&
+      (!('teacherUnlockedStep' in data) || (data.teacherUnlockedStep is int && data.teacherUnlockedStep >= 1 && data.teacherUnlockedStep <= 8));
+    }
+
+    function isValidTabletUnlock(data, claimToken) {
+      return data.keys().hasAll([
+        'claimToken',
+        'sessionId',
+        'unlockedStep',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'claimToken',
+        'sessionId',
+        'unlockedStep',
+        'updatedAt'
+      ]) &&
+      isValidClaimId(data.claimToken) &&
+      data.claimToken == claimToken &&
+      isValidId(data.sessionId) &&
+      data.unlockedStep is int && data.unlockedStep >= 1 && data.unlockedStep <= 8;
+    }
+
+    function isValidSavedDraft(data, draftId) {
+      return data.keys().hasAll([
+        'draftId',
+        'resumeCode',
+        'studentClass',
+        'groupName',
+        'groupSize',
+        'studentNames',
+        'groupMembers',
+        'currentStep',
+        'unlockedStep',
+        'currentTurnIndex',
+        'unlockedTurnIndex',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'action',
+        'adjective',
+        'detail',
+        'storyHook',
+        'songTitle',
+        'touchedFields',
+        'lyricsText',
+        'promptText',
+        'claimToken',
+        'sessionId',
+        'padletConfirmed',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'draftId',
+        'resumeCode',
+        'studentClass',
+        'groupName',
+        'groupSize',
+        'studentNames',
+        'groupMembers',
+        'currentStep',
+        'unlockedStep',
+        'currentTurnIndex',
+        'unlockedTurnIndex',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'action',
+        'adjective',
+        'detail',
+        'storyHook',
+        'songTitle',
+        'touchedFields',
+        'lyricsText',
+        'promptText',
+        'claimToken',
+        'sessionId',
+        'padletConfirmed',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.draftId) &&
+      data.draftId == draftId &&
+      data.resumeCode is string && data.resumeCode.size() >= 4 && data.resumeCode.size() <= 12 &&
+      data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
+      data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+      data.groupSize is int && data.groupSize >= 1 && data.groupSize <= 6 &&
+      isValidStringList(data.studentNames, 6) &&
+      data.groupMembers is string && data.groupMembers.size() <= 200 &&
+      data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 8 &&
+      data.unlockedStep is int && data.unlockedStep >= 1 && data.unlockedStep <= 8 &&
+      data.currentTurnIndex is int && data.currentTurnIndex >= 0 && data.currentTurnIndex <= 7 &&
+      data.unlockedTurnIndex is int && data.unlockedTurnIndex >= 0 && data.unlockedTurnIndex <= 7 &&
+      data.character is string && data.character.size() <= 40 &&
+      data.setting is string && data.setting.size() <= 60 &&
+      data.feeling is string && data.feeling.size() <= 40 &&
+      data.genre is string && data.genre.size() <= 40 &&
+      data.tempo is string && data.tempo.size() <= 20 &&
+      data.vocalStyle is string && data.vocalStyle.size() <= 40 &&
+      isValidInstrumentList(data.instruments) &&
+      data.action is string && data.action.size() <= 40 &&
+      data.adjective is string && data.adjective.size() <= 40 &&
+      data.detail is string && data.detail.size() <= 200 &&
+      data.storyHook is string && data.storyHook.size() <= 200 &&
+      data.songTitle is string && data.songTitle.size() <= 120 &&
+      isValidStringList(data.touchedFields, 20) &&
+      data.lyricsText is string && data.lyricsText.size() <= 5000 &&
+      data.promptText is string && data.promptText.size() <= 1500 &&
+      isValidClaimId(data.claimToken) &&
+      isValidId(data.sessionId) &&
+      data.padletConfirmed is bool &&
+      data.isActive is bool;
+    }
+
+    function isValidMusicLounge(data, loungeId) {
+      return data.keys().hasAll([
+        'loungeId',
+        'title',
+        'targetClass',
+        'hideStudentNames',
+        'trackCount',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'loungeId',
+        'title',
+        'targetClass',
+        'hideStudentNames',
+        'showLyrics',
+        'trackCount',
+        'isActive',
+        'createdByEmail',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.loungeId) &&
+      data.loungeId == loungeId &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.targetClass in ['ALL', '3A', '3B', '3C', '3D', '3E'] &&
+      data.hideStudentNames is bool &&
+      (!('showLyrics' in data) || data.showLyrics is bool) &&
+      data.trackCount is int && data.trackCount >= 0 && data.trackCount <= 100 &&
+      data.isActive is bool &&
+      (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 200));
+    }
+
+    function isValidLoungeTrack(data, loungeId, trackId) {
+      return data.keys().hasAll([
+        'trackId',
+        'loungeId',
+        'submissionId',
+        'releaseToken',
+        'orderIndex',
+        'studentClass',
+        'groupName',
+        'groupMembersDisplay',
+        'songTitle',
+        'character',
+        'feeling',
+        'genre',
+        'instruments',
+        'lyrics',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'trackId',
+        'loungeId',
+        'submissionId',
+        'releaseToken',
+        'orderIndex',
+        'studentClass',
+        'groupName',
+        'groupMembersDisplay',
+        'songTitle',
+        'character',
+        'setting',
+        'feeling',
+        'genre',
+        'tempo',
+        'vocalStyle',
+        'instruments',
+        'lyrics',
+        'audioSource',
+        'audioMimeType',
+        'chunkCount',
+        'createdAt'
+      ]) &&
+      isValidId(data.trackId) &&
+      data.trackId == trackId &&
+      isValidId(data.loungeId) &&
+      data.loungeId == loungeId &&
+      isValidId(data.submissionId) &&
+      isValidClaimId(data.releaseToken) &&
+      data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex < 100 &&
+      data.studentClass in ['3A', '3B', '3C', '3D', '3E'] &&
+      data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+      data.groupMembersDisplay is string && data.groupMembersDisplay.size() <= 200 &&
+      data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 120 &&
+      data.character is string && data.character.size() <= 40 &&
+      (!('setting' in data) || (data.setting is string && data.setting.size() <= 60)) &&
+      data.feeling is string && data.feeling.size() <= 40 &&
+      data.genre is string && data.genre.size() <= 40 &&
+      (!('tempo' in data) || (data.tempo is string && data.tempo.size() <= 20)) &&
+      (!('vocalStyle' in data) || (data.vocalStyle is string && data.vocalStyle.size() <= 40)) &&
+      isValidInstrumentList(data.instruments) &&
+      data.lyrics is string && data.lyrics.size() <= 5000 &&
+      data.audioSource in ['browser-test', 'lyria-ai'] &&
+      data.audioMimeType is string && data.audioMimeType.size() >= 6 && data.audioMimeType.size() <= 60 &&
+      data.audioMimeType.matches('^audio/.*') &&
+      data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20;
     }
 
     // Teacher admin records
@@ -240,31 +602,117 @@ service cloud.firestore {
         isAdmin() &&
         isValidClassroomConfig(incoming()) &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['resetNonce', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'resetNonce',
+          'uiVersion',
+          'uiTheme',
+          'v2SoundEffects',
+          'allowContinueSavedSong',
+          'updatedAt'
+        ]);
       allow delete: if false;
     }
 
-    // Real-time student tablet progress for Teacher Live Monitor
+    // Real-time student tablet progress + teacher creation queue
     match /liveSessions/{sessionId} {
       allow get: if isValidId(sessionId) && isAdmin();
       allow list: if isAdmin();
       allow create: if isValidId(sessionId) &&
         isValidLiveSession(incoming(), sessionId) &&
+        incoming().queueStatus in ['drafting', 'submitted'] &&
+        incoming().submissionId == '' &&
+        (!('teacherUnlockedStep' in incoming()) || incoming().teacherUnlockedStep == 1) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(sessionId) &&
         isValidLiveSession(incoming(), sessionId) &&
         incoming().createdAt == existing().createdAt &&
         incoming().sessionId == existing().sessionId &&
+        incoming().claimToken == existing().claimToken &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lyricsPreview',
+              'promptPreview',
+              'queueStatus',
+              'submissionId',
+              'queueError',
+              'audioGenerated',
+              'savedToVault',
+              'pendingUnlockStep',
+              'teacherUnlockedStep',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().submissionId == existing().submissionId &&
+            (
+              (existing().queueStatus == 'ready' && incoming().queueStatus == 'ready') ||
+              (existing().queueStatus != 'ready' && incoming().queueStatus in ['drafting', 'submitted'])
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentClass',
+              'groupName',
+              'groupMembers',
+              'groupSize',
+              'activeTurn',
+              'uiStage',
+              'currentStep',
+              'unlockedStep',
+              'character',
+              'setting',
+              'feeling',
+              'genre',
+              'tempo',
+              'vocalStyle',
+              'instruments',
+              'action',
+              'adjective',
+              'detail',
+              'storyHook',
+              'songTitle',
+              'touchedFields',
+              'lyricsPreview',
+              'promptPreview',
+              'queueStatus',
+              'resumeCode',
+              'padletConfirmed',
+              'submittedAtMs',
+              'queueError',
+              'audioGenerated',
+              'savedToVault',
+              'pendingUnlockStep',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // Multi-day student group drafts keyed by Class + Group + 4-digit Resume Code
+    match /savedDrafts/{draftId} {
+      allow get: if isValidId(draftId) && (isAdmin() || resource == null || existing().isActive == true);
+      allow list: if isAdmin();
+      allow create: if isValidId(draftId) &&
+        isValidSavedDraft(incoming(), draftId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(draftId) &&
+        isValidSavedDraft(incoming(), draftId) &&
+        incoming().draftId == existing().draftId &&
+        incoming().resumeCode == existing().resumeCode &&
+        incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'studentClass',
-          'groupName',
-          'groupMembers',
           'groupSize',
-          'activeTurn',
+          'studentNames',
+          'groupMembers',
           'currentStep',
           'unlockedStep',
+          'currentTurnIndex',
+          'unlockedTurnIndex',
           'character',
           'setting',
           'feeling',
@@ -272,21 +720,29 @@ service cloud.firestore {
           'tempo',
           'vocalStyle',
           'instruments',
+          'action',
+          'adjective',
+          'detail',
+          'storyHook',
           'songTitle',
-          'lyricsPreview',
-          'promptPreview',
-          'audioGenerated',
-          'savedToVault',
+          'touchedFields',
+          'lyricsText',
+          'promptText',
+          'claimToken',
+          'sessionId',
+          'padletConfirmed',
+          'isActive',
           'updatedAt'
         ]);
-      allow delete: if isValidId(sessionId) && isAdmin();
+      allow delete: if isValidId(draftId) && isAdmin();
     }
 
-    // Student final song metadata + atomic chunked audio subcollection
+    // Teacher-managed Saved Song Vault (Admin only)
     match /submissions/{submissionId} {
       allow get: if isValidId(submissionId) && isAdmin();
       allow list: if isAdmin();
       allow create: if isValidId(submissionId) &&
+        isAdmin() &&
         isValidSubmission(incoming()) &&
         incoming().createdAt == request.time;
       allow update: if isValidId(submissionId) &&
@@ -298,8 +754,10 @@ service cloud.firestore {
           'groupName',
           'groupMembers',
           'songTitle',
+          'displayName',
           'lyrics',
-          'aiPrompt'
+          'aiPrompt',
+          'releaseToken'
         ]);
       allow delete: if isValidId(submissionId) && isAdmin();
 
@@ -308,6 +766,7 @@ service cloud.firestore {
         allow list: if isAdmin();
         allow create: if isValidId(submissionId) &&
           isValidId(chunkId) &&
+          isAdmin() &&
           isValidAudioChunk(incoming(), submissionId) &&
           incoming().createdAt == request.time &&
           existsAfter(/databases/$(database)/documents/submissions/$(submissionId)) &&
@@ -315,6 +774,113 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(submissionId) && isValidId(chunkId) && isAdmin();
       }
+    }
+
+    // Unguessable token-scoped audio & song releases for Part 8 student playback & radio lounges
+    match /songReleases/{releaseToken} {
+      allow get: if isAdmin() || isValidClaimId(releaseToken);
+      allow list: if isAdmin();
+      allow create: if isValidClaimId(releaseToken) &&
+        isAdmin() &&
+        isValidSongRelease(incoming(), releaseToken) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidClaimId(releaseToken) &&
+        isAdmin() &&
+        isValidSongRelease(incoming(), releaseToken) &&
+        incoming().releaseToken == existing().releaseToken &&
+        incoming().submissionId == existing().submissionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'songTitle',
+          'lyrics',
+          'aiPrompt',
+          'audioSource',
+          'audioMimeType',
+          'chunkCount',
+          'status'
+        ]);
+      allow delete: if isValidClaimId(releaseToken) && isAdmin();
+
+      match /audioChunks/{chunkId} {
+        allow get: if isValidClaimId(releaseToken) &&
+          isValidId(chunkId) &&
+          (isAdmin() || exists(/databases/$(database)/documents/songReleases/$(releaseToken)));
+        allow list: if isAdmin() ||
+          (isValidClaimId(releaseToken) && exists(/databases/$(database)/documents/songReleases/$(releaseToken)));
+        allow create: if isValidClaimId(releaseToken) &&
+          isValidId(chunkId) &&
+          isAdmin() &&
+          isValidAudioChunk(incoming(), releaseToken) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/songReleases/$(releaseToken)) &&
+          incoming().chunkIndex < getAfter(/databases/$(database)/documents/songReleases/$(releaseToken)).data.chunkCount;
+        allow update: if false;
+        allow delete: if isValidClaimId(releaseToken) && isValidId(chunkId) && isAdmin();
+      }
+    }
+
+    // Teacher-published Music Lounge / Classroom Radio links
+    match /musicLounges/{loungeId} {
+      allow get: if isValidId(loungeId) && (isAdmin() || resource == null || existing().isActive == true);
+      allow list: if isAdmin();
+      allow create: if isValidId(loungeId) &&
+        isAdmin() &&
+        isValidMusicLounge(incoming(), loungeId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(loungeId) &&
+        isAdmin() &&
+        isValidMusicLounge(incoming(), loungeId) &&
+        incoming().loungeId == existing().loungeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'targetClass',
+          'hideStudentNames',
+          'showLyrics',
+          'trackCount',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(loungeId) && isAdmin();
+
+      match /tracks/{trackId} {
+        allow get: if isValidId(loungeId) &&
+          isValidId(trackId) &&
+          (isAdmin() || get(/databases/$(database)/documents/musicLounges/$(loungeId)).data.isActive == true);
+        allow list: if isAdmin() ||
+          (isValidId(loungeId) && get(/databases/$(database)/documents/musicLounges/$(loungeId)).data.isActive == true);
+        allow create: if isValidId(loungeId) &&
+          isValidId(trackId) &&
+          isAdmin() &&
+          isValidLoungeTrack(incoming(), loungeId, trackId) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/musicLounges/$(loungeId));
+        allow update: if false;
+        allow delete: if isValidId(loungeId) && isValidId(trackId) && isAdmin();
+      }
+    }
+
+    // Token-scoped remote teacher step unlocks (zero PII, admin-write only)
+    match /tabletUnlocks/{claimToken} {
+      allow get: if isAdmin() || isValidClaimId(claimToken);
+      allow list: if isAdmin();
+      allow create: if isValidClaimId(claimToken) &&
+        isAdmin() &&
+        isValidTabletUnlock(incoming(), claimToken) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidClaimId(claimToken) &&
+        isAdmin() &&
+        isValidTabletUnlock(incoming(), claimToken) &&
+        incoming().claimToken == existing().claimToken &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sessionId',
+          'unlockedStep',
+          'updatedAt'
+        ]);
+      allow delete: if isValidClaimId(claimToken) && isAdmin();
     }
   }
 }

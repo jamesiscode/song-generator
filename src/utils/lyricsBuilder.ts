@@ -1,4 +1,4 @@
-import { GENRE_OPTIONS, TEMPO_OPTIONS, type SongFormData } from '../types/song';
+import { GENRE_OPTIONS, getVocalStyleOptions, TEMPO_OPTIONS, type SongFormData } from '../types/song';
 
 export function withArticle(phrase: string, capitalize = false): string {
   const trimmed = phrase.trim();
@@ -191,14 +191,15 @@ export function buildVariedSongText(
   const groupMembers = data.groupMembers.trim() || 'Awesome Students';
   const songTitle = data.songTitle.trim() || 'Untitled Song';
 
-  const isBand = data.character === 'Bremen Band';
-  const characterSubject = isBand ? 'the Bremen Band' : `the ${data.character.toLowerCase()}`;
-  const characterName = isBand ? 'Bremen Band' : data.character.toLowerCase();
-  const pronounThey = isBand ? 'they' : 'they';
+  const characterSafe = data.character.trim() || 'Dog';
+  const isBand = characterSafe === 'Bremen Band';
+  const characterSubject = isBand ? 'the Bremen Band' : `the ${characterSafe.toLowerCase()}`;
+  const characterName = isBand ? 'Bremen Band' : characterSafe.toLowerCase();
+  const pronounThey = 'they';
 
-  const feeling = data.feeling.toLowerCase();
-  const action = data.action.toLowerCase();
-  const adjective = data.adjective.toLowerCase();
+  const feeling = (data.feeling || 'Happy').toLowerCase();
+  const action = (data.action || 'singing').toLowerCase();
+  const adjective = (data.adjective || 'brave').toLowerCase();
   const { gerundPhrase, infinitivePhrase } = normalizeActivityPhrase(data.detail);
   const storyHook = data.storyHook.trim() || 'Together we are stronger!';
 
@@ -207,7 +208,7 @@ export function buildVariedSongText(
 
   const hooks = GENRE_LINES[data.genre] ?? ['Singing a joyful song for'];
   const specialLine = hooks[Math.floor(Math.random() * hooks.length)];
-  const moodGroup = getMoodGroup(data.feeling);
+  const moodGroup = getMoodGroup(data.feeling || 'Happy');
 
   const verseTemplatesByMood: Record<MoodGroup, string[]> = {
     bright: [
@@ -244,9 +245,9 @@ export function buildVariedSongText(
 
   const lines = [
     `Song Title: ${songTitle}`,
-    `Class: ${data.studentClass}`,
+    `Class: ${data.studentClass || '3A'}`,
     `Group: ${groupName}`,
-    `Members: ${groupMembers}`,
+    `Students: ${groupMembers}`,
     '',
     '[Verse]',
     verseTemplates[verseIndex],
@@ -320,7 +321,7 @@ export function assembleLyricsText(sections: ParsedLyricsSections): string {
 }
 
 /**
- * Strips classroom metadata header lines (Song Title:, Class:, Group:, Members:)
+ * Strips classroom metadata header lines (Song Title:, Class:, Group:, Students:, Members:)
  * so Lyria AI only receives actual singable lyrics ([Verse], [Chorus], [Outro]).
  */
 export function extractSingableLyrics(fullText: string): string {
@@ -333,26 +334,181 @@ export function extractSingableLyrics(fullText: string): string {
 
   return fullText
     .split('\n')
-    .filter((line) => !/^(Song Title|Class|Group|Members):/i.test(line.trim()))
+    .filter((line) => !/^(Song Title|Class|Group|Members|Student|Students):/i.test(line.trim()))
     .join('\n')
     .trim();
+}
+
+/**
+ * Masks student names inside the Students:/Members: header line to seat letter + first initial only
+ * (e.g. "Students: A: Leo Chan, B: Mia Wong" -> "Students: A: L., B: M.") for privacy on Padlet.
+ */
+export function maskStudentNamesInLyrics(lyricsText: string): string {
+  return lyricsText
+    .split('\n')
+    .map((line) => {
+      const match = line.match(/^(\s*(?:Students|Members|Student)\s*:\s*)(.*)$/i);
+      if (!match) return line;
+      const prefix = match[1];
+      const rawList = match[2].trim();
+      if (!rawList) return `${prefix}Students`;
+      const maskedTokens = rawList
+        .split(',')
+        .map((part) => {
+          const item = part.trim();
+          if (!item) return '';
+          const seatMatch = item.match(/^([A-F])\s*:\s*(.+)$/i);
+          if (seatMatch) {
+            const seat = seatMatch[1].toUpperCase();
+            const rawName = seatMatch[2].trim();
+            const initial = rawName.charAt(0).toUpperCase();
+            return initial ? `${seat}: ${initial}.` : `Student ${seat}`;
+          }
+          const initial = item.charAt(0).toUpperCase();
+          return initial ? `${initial}.` : '';
+        })
+        .filter(Boolean);
+      return `${prefix}${maskedTokens.join(', ') || 'Students'}`;
+    })
+    .join('\n');
 }
 
 export function countLineWords(line: string): number {
   return line.trim().split(/\s+/).filter(Boolean).length;
 }
 
+function stableHash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function titleCasePhrase(phrase: string): string {
+  return phrase
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => capitalizeFirst(w))
+    .join(' ');
+}
+
 export function suggestSongTitles(data: SongFormData): string[] {
-  const char = data.character === 'Bremen Band' ? 'Bremen Band' : data.character;
-  const adj = capitalizeFirst(data.adjective);
-  const act = capitalizeFirst(data.action);
-  const feel = capitalizeFirst(data.feeling);
-  const genreName = GENRE_OPTIONS.find((g) => g.value === data.genre)?.label ?? capitalizeFirst(data.genre);
-  return [
-    `The ${adj} ${char}`,
-    `${feel} ${char} ${act} to Bremen`,
-    `${char}'s ${genreName} Adventure`,
+  const charRaw = data.character.trim() || 'Bremen Band';
+  const char = charRaw === 'Bremen Band' ? 'Bremen Band' : charRaw;
+  const adj = capitalizeFirst(data.adjective.trim() || 'Brave');
+  const act = capitalizeFirst(data.action.trim() || 'Singing');
+  const feel = capitalizeFirst(data.feeling.trim() || 'Happy');
+  const genreName =
+    GENRE_OPTIONS.find((g) => g.value === data.genre)?.label.split('(')[0].trim() ??
+    capitalizeFirst(data.genre.trim() || 'Pop');
+
+  const placeShortMap: Record<string, string> = {
+    'On the Sunny Farm': 'Sunny Farm',
+    'On the Road to Bremen': 'Bremen Road',
+    'In the Dark Forest': 'Midnight Woods',
+    'At the Robbers Cottage': "Robbers' Cottage",
+    'On Stage in Bremen': 'Bremen Stage',
+  };
+  const placeShort = placeShortMap[data.setting] || 'Bremen Town';
+  const mainInstrument = capitalizeFirst(
+    (data.instruments[0] || 'Music').replace(/\bguitar\b/i, 'Guitar').replace(/\bkit\b/i, '')
+  ).trim();
+
+  const detailWords = data.detail
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(' ');
+  const detailShort = detailWords ? titleCasePhrase(detailWords) : 'Making Music';
+
+  const seed = stableHash(
+    [
+      char,
+      data.setting,
+      data.feeling,
+      data.genre,
+      data.action,
+      data.adjective,
+      data.instruments.join(','),
+      data.detail,
+      data.storyHook,
+    ].join('|')
+  );
+
+  // Bucket 1: Story & Scene-inspired titles
+  const storyTitles = [
+    `Night Over ${placeShort}`,
+    `The Secret of ${placeShort}`,
+    `Dreams Along ${placeShort}`,
+    `Midnight at ${placeShort}`,
+    `${char} of ${placeShort}`,
+    `Under the ${placeShort} Sky`,
   ];
+
+  // Bucket 2: Musical Groove & Action-inspired titles
+  const musicTitles = [
+    `${act} to the ${mainInstrument} Beat`,
+    `Keep On ${act}!`,
+    `${feel} ${genreName} Groove`,
+    `${detailShort} Boogie`,
+    `The ${mainInstrument} Jam`,
+    `${feel} Feet, ${adj} Heart`,
+  ];
+
+  // Bucket 3: Character & Chorus-inspired titles
+  const heroTitles = [
+    `No Stopping ${char} Now`,
+    `Turn It Up, ${char}!`,
+    `${char} Takes the Spotlight`,
+    `The ${adj} ${char}`,
+    `One Song for ${placeShort}`,
+    `Echoes of the ${adj} Band`,
+  ];
+
+  const picked = [
+    storyTitles[seed % storyTitles.length],
+    musicTitles[(seed >>> 4) % musicTitles.length],
+    heroTitles[(seed >>> 8) % heroTitles.length],
+  ];
+
+  // Guarantee 3 unique titles
+  const unique: string[] = [];
+  for (const candidate of [...picked, ...storyTitles, ...musicTitles, ...heroTitles]) {
+    if (!unique.includes(candidate)) {
+      unique.push(candidate);
+    }
+    if (unique.length === 3) break;
+  }
+  return unique;
+}
+
+export function formatSongDisplayName(
+  studentClass: string,
+  groupName: string,
+  songTitle: string
+): string {
+  const cls = (studentClass || '3A').trim();
+  const grp = (groupName || 'Our Group').trim();
+  const title = (songTitle || 'Untitled Song').trim();
+  return `${cls} - ${grp} - ${title}`;
+}
+
+export function sanitizeDownloadFilename(
+  studentClass: string,
+  groupName: string,
+  songTitle: string
+): string {
+  const raw = formatSongDisplayName(studentClass, groupName, songTitle);
+  return (
+    raw
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Bremen Song'
+  );
 }
 
 export function buildAiPrompt(data: SongFormData): string {
@@ -361,25 +517,23 @@ export function buildAiPrompt(data: SongFormData): string {
   const baseBpm = genreInfo?.bpm ?? 114;
   const effectiveBpm = Math.round(Math.min(156, Math.max(68, baseBpm * tempoInfo.multiplier)));
 
-  const character = data.character === 'Bremen Band' ? 'four animal friends (donkey, dog, cat, rooster)' : data.character.toLowerCase();
-  const feeling = data.feeling.toLowerCase();
-  const action = data.action.toLowerCase();
-  const adjective = data.adjective.toLowerCase();
+  const charRaw = data.character.trim() || 'Dog';
+  const character = charRaw === 'Bremen Band' ? 'four animal friends (donkey, dog, cat, rooster)' : charRaw.toLowerCase();
+  const feeling = (data.feeling || 'Happy').toLowerCase();
+  const action = (data.action || 'singing').toLowerCase();
+  const adjective = (data.adjective || 'brave').toLowerCase();
   const detail = data.detail.trim().toLowerCase() || 'making music with friends';
-  const setting = data.setting.toLowerCase();
+  const setting = (data.setting || 'On the Road to Bremen').toLowerCase();
   const instruments = data.instruments.map((i) => i.toLowerCase());
 
-  const styleDesc = genreInfo?.lyriaStyle ?? `${data.genre} style`;
+  const styleDesc = genreInfo?.lyriaStyle ?? `${data.genre || 'pop'} style`;
+  const dynamicVocals = getVocalStyleOptions(charRaw, data.setting || 'On the Road to Bremen');
+  const matchedVocal = dynamicVocals.find((v) => v.value === data.vocalStyle);
   const vocalDesc =
-    data.vocalStyle === 'Instrumental'
-      ? 'Purely instrumental arrangement with zero singing vocals.'
-      : data.vocalStyle === 'Kids Choir'
-      ? 'Performed by a cheerful, clear children’s choir singing in unison with joyful energy.'
-      : data.vocalStyle === 'Group Chant'
-      ? 'Performed with energetic kid-friendly group chants, claps, and catchy call-and-response vocals.'
-      : data.vocalStyle === 'Storyteller'
-      ? 'Performed with expressive theatrical storytelling vocals that bring the fairytale scene alive.'
-      : 'Performed by a bright, clear young solo pop singer with catchy chorus harmonies.';
+    matchedVocal?.lyriaDesc ||
+    (data.vocalStyle === 'Pop Singer'
+      ? 'Performed by a bright, clear young solo pop singer with catchy chorus harmonies.'
+      : 'Performed by a cheerful, clear children’s choir singing in unison with joyful energy.');
 
   const instrumentPart =
     instruments.length > 0

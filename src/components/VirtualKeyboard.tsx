@@ -31,7 +31,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
   visible,
 }) => {
   const [isShifted, setIsShifted] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   if (!visible) return null;
 

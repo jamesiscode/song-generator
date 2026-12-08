@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -10,15 +11,60 @@ const __dirname = path.dirname(__filename);
 
 const PORT = 3000;
 
-const STEP_PASSWORDS: Record<number, string> = {
-  1: 'Bremen',
-  2: 'P3',
-  3: 'YMTCPS',
-  4: 'MrJames',
-  5: 'Create',
-};
-
 const TEACHER_TABLET_PIN = (process.env.TEACHER_PIN || '1111').trim();
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function clampField(value: unknown, maxLen: number, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : fallback;
+}
+
+interface FailureBucket {
+  count: number;
+  resetAt: number;
+}
+
+function createFailedAttemptLimiter(maxFailures: number, windowMs: number) {
+  const buckets = new Map<string, FailureBucket>();
+  const getKey = (req: express.Request) => {
+    const fwd = req.headers['x-forwarded-for'];
+    const rawIp = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : req.ip;
+    return (rawIp || 'unknown').trim();
+  };
+  return {
+    isBlocked(req: express.Request): boolean {
+      const key = getKey(req);
+      const now = Date.now();
+      const bucket = buckets.get(key);
+      if (!bucket || now >= bucket.resetAt) {
+        if (bucket) buckets.delete(key);
+        return false;
+      }
+      return bucket.count >= maxFailures;
+    },
+    recordFailure(req: express.Request): void {
+      const key = getKey(req);
+      const now = Date.now();
+      const bucket = buckets.get(key);
+      if (!bucket || now >= bucket.resetAt) {
+        buckets.set(key, { count: 1, resetAt: now + windowMs });
+      } else {
+        bucket.count += 1;
+      }
+    },
+    clear(req: express.Request): void {
+      buckets.delete(getKey(req));
+    },
+  };
+}
+
+const pinLimiter = createFailedAttemptLimiter(12, 10 * 60 * 1000);
 
 function getConfiguredApiKey(): string | null {
   const candidates = [process.env.GEMINI_API_KEY, process.env.API_KEY];
@@ -89,34 +135,23 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
-  app.post('/api/verify-password', (req, res) => {
-    const step = Number(req.body?.step);
-    const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-    const expected = STEP_PASSWORDS[step];
-
-    if (!expected) {
-      res.status(400).json({ ok: false, error: 'Invalid step.' });
-      return;
-    }
-
-    if (password.toLowerCase() === expected.toLowerCase()) {
-      res.json({ ok: true });
-      return;
-    }
-
-    res.status(401).json({ ok: false, error: 'Incorrect password! Please ask your teacher and try again.' });
-  });
-
   app.post('/api/verify-teacher-pin', (req, res) => {
-    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    if (pinLimiter.isBlocked(req)) {
+      res.status(429).json({ ok: false, error: 'Too many incorrect teacher PIN attempts. Please try again in 10 minutes or sign in with Google.' });
+      return;
+    }
+
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim().slice(0, 32) : '';
     if (!pin) {
       res.status(400).json({ ok: false, error: 'Please enter the teacher PIN.' });
       return;
     }
-    if (pin === TEACHER_TABLET_PIN) {
+    if (constantTimeEquals(pin, TEACHER_TABLET_PIN)) {
+      pinLimiter.clear(req);
       res.json({ ok: true });
       return;
     }
+    pinLimiter.recordFailure(req);
     res.status(401).json({ ok: false, error: 'Incorrect teacher PIN.' });
   });
 
@@ -188,28 +223,32 @@ async function startServer() {
       return;
     }
 
-    const {
-      mode = 'draft',
-      currentLyrics = '',
-      studentClass = '3A',
-      groupName = 'Our Group',
-      groupMembers = 'Awesome Students',
-      songTitle = 'Untitled Song',
-      character = 'Dog',
-      setting = 'On the Road to Bremen',
-      feeling = 'Happy',
-      genre = 'pop',
-      tempo = 'medium',
-      vocalStyle = 'Kids Choir',
-      instruments = [],
-      action = 'singing',
-      adjective = 'brave',
-      detail = 'having fun',
-      storyHook = 'Together we are stronger!',
-    } = req.body ?? {};
+    const body = req.body ?? {};
+    const mode = body.mode === 'polish' ? 'polish' : 'draft';
+    const currentLyrics = clampField(body.currentLyrics, 5000, '');
+    const studentClass = clampField(body.studentClass, 10, '3A');
+    const groupName = clampField(body.groupName, 80, 'Our Group');
+    const groupMembers = clampField(body.groupMembers, 200, 'Awesome Students');
+    const songTitle = clampField(body.songTitle, 120, 'Untitled Song');
+    const character = clampField(body.character, 40, 'Dog');
+    const setting = clampField(body.setting, 60, 'On the Road to Bremen');
+    const feeling = clampField(body.feeling, 40, 'Happy');
+    const genre = clampField(body.genre, 40, 'pop');
+    const tempo = clampField(body.tempo, 20, 'medium');
+    const vocalStyle = clampField(body.vocalStyle, 60, 'Kids Choir');
+    const action = clampField(body.action, 40, 'singing');
+    const adjective = clampField(body.adjective, 40, 'brave');
+    const detail = clampField(body.detail, 200, 'having fun');
+    const storyHook = clampField(body.storyHook, 200, 'Together we are stronger!');
+    const safeInstruments = Array.isArray(body.instruments)
+      ? body.instruments
+          .filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item: string) => item.trim().slice(0, 40))
+          .slice(0, 4)
+      : [];
 
-    const instrumentText = Array.isArray(instruments) && instruments.length > 0
-      ? instruments.join(', ')
+    const instrumentText = safeInstruments.length > 0
+      ? safeInstruments.join(', ')
       : 'piano and drums';
 
     try {
@@ -224,14 +263,14 @@ async function startServer() {
       ].join('\n');
 
       const taskInstructions =
-        mode === 'polish' && typeof currentLyrics === 'string' && currentLyrics.trim().length > 10
+        mode === 'polish' && currentLyrics.length > 10
           ? [
               `Improve and polish the student group's draft lyrics below so the rhythm, meter, and rhymes flow naturally for singing, while keeping all of their ideas, character, and special message.`,
               `Keep these exact header lines at the top:`,
               `Song Title: ${songTitle}`,
               `Class: ${studentClass}`,
               `Group: ${groupName}`,
-              `Members: ${groupMembers}`,
+              `Students: ${groupMembers}`,
               ``,
               `Student draft to polish:`,
               currentLyrics.trim(),
@@ -240,7 +279,7 @@ async function startServer() {
               `Song Title: ${songTitle}`,
               `Class: ${studentClass}`,
               `Group: ${groupName}`,
-              `Members: ${groupMembers}`,
+              `Students: ${groupMembers}`,
               ``,
               `[Verse]`,
               `(4 rhyming, rhythmic lines)`,
@@ -268,7 +307,7 @@ async function startServer() {
               `Song Title: ${songTitle}`,
               `Class: ${studentClass}`,
               `Group: ${groupName}`,
-              `Members: ${groupMembers}`,
+              `Students: ${groupMembers}`,
               ``,
               `[Verse]`,
               `(4 rhythmic rhyming lines setting the scene and favourite thing)`,
@@ -315,29 +354,28 @@ async function startServer() {
       return;
     }
 
-    const musicPrompt: string = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
-    const rawLyrics: string = typeof req.body?.lyrics === 'string' ? req.body.lyrics.trim() : '';
-    const vocalStyle: string = typeof req.body?.vocalStyle === 'string' ? req.body.vocalStyle.trim() : '';
+    const musicPrompt = clampField(req.body?.prompt, 2000, '');
+    const rawLyrics = clampField(req.body?.lyrics, 5000, '');
+    const vocalStyle = clampField(req.body?.vocalStyle, 80, '');
 
     if (!musicPrompt) {
       res.status(400).json({ error: 'Music prompt is required.' });
       return;
     }
 
-    // Strip metadata header lines so Lyria never tries to sing "Class: 3A" or "Members: ..."
+    // Strip metadata header lines so Lyria never tries to sing "Class: 3A" or "Students: ..."
     const cleanLyrics = rawLyrics
       .split('\n')
-      .filter((line: string) => !/^(Song Title|Class|Group|Members):/i.test(line.trim()))
+      .filter((line: string) => !/^(Song Title|Class|Group|Members|Student|Students):/i.test(line.trim()))
       .join('\n')
       .trim();
 
-    const isInstrumental = vocalStyle.toLowerCase() === 'instrumental';
+    const vocalNote = vocalStyle ? `Vocal Direction: ${vocalStyle}.` : '';
     const fullPrompt = [
-      `Create a polished 30-second child-friendly primary school song with strong melody, tight rhythm, and clear production.`,
+      `Create a polished 30-second child-friendly primary school song with strong melody, tight rhythm, clear vocals, and joyful production.`,
       `Musical Direction & Instruments: ${musicPrompt}`,
-      isInstrumental
-        ? `Arrangement: Purely instrumental track — NO singing or spoken vocals.`
-        : cleanLyrics
+      vocalNote,
+      cleanLyrics
         ? `Lyrics to sing clearly with catchy melody:\n${cleanLyrics}`
         : '',
     ]

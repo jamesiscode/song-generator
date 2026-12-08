@@ -4,8 +4,16 @@ import charDonkey from '../assets/images/char_donkey_1796377436352.jpg';
 import charDog from '../assets/images/char_dog_1796377434376.jpg';
 import charCat from '../assets/images/char_cat_1796377434967.jpg';
 import charRooster from '../assets/images/char_rooster_1796377435670.jpg';
+import charRobber from '../assets/images/char_robber_1796711486412.jpg';
+import charFarmer from '../assets/images/char_farmer_1796711488909.jpg';
+import charMaster from '../assets/images/char_master_1796711490566.jpg';
+import charMistress from '../assets/images/char_mistress_1796711489863.jpg';
+import loungeBremenStage from '../assets/images/lounge_bremen_stage_1796711489869.jpg';
+import bremenStoryRoad from '../assets/images/bremen_story_road_1796711490657.jpg';
 
 export const STUDIO_HERO_IMAGE = studioHeroBremen;
+export const LOUNGE_STAGE_IMAGE = loungeBremenStage;
+export const STORY_ROAD_IMAGE = bremenStoryRoad;
 
 const CHARACTER_IMAGES: Record<string, string> = {
   Donkey: charDonkey,
@@ -13,6 +21,10 @@ const CHARACTER_IMAGES: Record<string, string> = {
   Cat: charCat,
   Rooster: charRooster,
   'Bremen Band': studioHeroBremen,
+  Robber: charRobber,
+  Farmer: charFarmer,
+  Master: charMaster,
+  Mistress: charMistress,
 };
 
 interface CharacterVisualProps {
@@ -38,7 +50,7 @@ export const CharacterAvatar: React.FC<CharacterVisualProps> = ({ character, cla
     );
   }
 
-  // Bespoke inline SVG fallback / editorial portraits for secondary story characters
+  // Bespoke inline SVG fallback if any portrait fails to load
   const accent =
     character === 'Robber'
       ? { bg: 'bg-slate-900', fg: '#F8FAFC', sub: '#F59E0B' }
