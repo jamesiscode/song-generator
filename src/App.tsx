@@ -40,6 +40,7 @@ import {
   TURN_TASKS,
   getGroupOptionsForClass,
   getVocalStyleOptions,
+  formatSettingLabel,
   type SongFormData,
   type StudentClass,
   type WizardStep,
@@ -73,13 +74,14 @@ import { LyricDeveloperPanel } from './components/LyricDeveloperPanel';
 import { SpeakButton } from './components/SpeakButton';
 import { TeacherVault } from './components/TeacherVault';
 import { MusicLounge } from './components/MusicLounge';
-import { ThemedConfetti, type ConfettiTheme } from './components/ThemedConfetti';
+import { ThemedConfetti, type ConfettiContext, type ConfettiTheme } from './components/ThemedConfetti';
 import { V2StoryJourneyBar } from './components/V2StoryJourneyBar';
 import { SceneIllustration, getStoryAtmosphereTheme } from './components/SceneIllustration';
 import { resolveUiTheme, type UiThemeConfig } from './utils/uiThemes';
 import {
-  playMilestoneFanfare,
   playTapPop,
+  playUnlockCelebration,
+  type UnlockCelebrationStage,
 } from './utils/v2SoundEffects';
 import {
   DEFAULT_CLASSROOM_GLOBAL_CONFIG,
@@ -268,8 +270,49 @@ export default function App() {
   const lastAppliedResetNonceRef = useRef<number>(getLastAppliedResetNonce());
   const hasDraftRef = useRef<boolean>(false);
 
+  const latestUnlockUiRef = useRef<{
+    isV2: boolean;
+    v2SoundOn: boolean;
+    viewMode: 'wizard' | 'vault';
+    introStage: IntroStage;
+    feeling: string;
+  }>({
+    isV2: false,
+    v2SoundOn: false,
+    viewMode: 'wizard',
+    introStage: 'select_size',
+    feeling: '',
+  });
+
   const isV2 = resolveEffectiveIsV2(cloudConfig.uiVersion, classroomSettings.previewV2Override);
   const v2SoundOn = isV2 && cloudConfig.v2SoundEffects;
+
+  latestUnlockUiRef.current = {
+    isV2,
+    v2SoundOn,
+    viewMode,
+    introStage,
+    feeling: formData.feeling,
+  };
+
+  const confettiContext = useMemo<ConfettiContext>(
+    () => ({
+      character: formData.character,
+      setting: formData.setting,
+      feeling: formData.feeling,
+      instruments: formData.instruments,
+      genre: formData.genre,
+      groupSize: formData.groupSize,
+    }),
+    [
+      formData.character,
+      formData.setting,
+      formData.feeling,
+      formData.instruments,
+      formData.genre,
+      formData.groupSize,
+    ]
+  );
 
   const triggerConfetti = (theme: ConfettiTheme) => {
     if (!isV2) return;
@@ -722,13 +765,15 @@ export default function App() {
             return next;
           });
 
-          if (isV2 && viewMode === 'wizard' && introStage === 'done') {
-            if (remoteCeiling >= 8 && currentStep === 7) {
+          const uiState = latestUnlockUiRef.current;
+          if (uiState.isV2 && uiState.viewMode === 'wizard' && uiState.introStage === 'done') {
+            if (remoteCeiling >= 8) {
               setConfettiBurst((prev) => ({ theme: 'grand_milestone', key: prev.key + 1 }));
-              if (v2SoundOn) {
-                playMilestoneFanfare(true);
+              if (uiState.v2SoundOn) {
+                playUnlockCelebration(true, 8, uiState.feeling);
               }
-            } else if (currentStep >= 1 && currentStep <= 5 && remoteCeiling > currentStep) {
+            } else if (remoteCeiling >= 2 && remoteCeiling <= 6) {
+              const unlockedStage = Math.min(5, Math.max(1, remoteCeiling - 1)) as 1 | 2 | 3 | 4 | 5;
               const partThemes: Record<1 | 2 | 3 | 4 | 5, ConfettiTheme> = {
                 1: 'team_stars',
                 2: 'story_forest',
@@ -737,9 +782,12 @@ export default function App() {
                 5: 'golden_trophy',
               };
               setConfettiBurst((prev) => ({
-                theme: partThemes[currentStep as 1 | 2 | 3 | 4 | 5],
+                theme: partThemes[unlockedStage],
                 key: prev.key + 1,
               }));
+              if (uiState.v2SoundOn) {
+                playUnlockCelebration(true, unlockedStage as UnlockCelebrationStage, uiState.feeling);
+              }
             }
           }
         }
@@ -749,7 +797,7 @@ export default function App() {
       }
     );
     return () => unsubscribe();
-  }, [loungeId, claimTokenVersion, isV2, v2SoundOn, viewMode, introStage, currentStep]);
+  }, [loungeId, claimTokenVersion]);
 
   // Listen in real time for Teacher-created song release for this tablet's claimToken
   useEffect(() => {
@@ -784,7 +832,7 @@ export default function App() {
         prevReadyReleaseRef.current = true;
         setConfettiBurst((prev) => ({ theme: 'grand_milestone', key: prev.key + 1 }));
         if (v2SoundOn) {
-          playMilestoneFanfare(true);
+          playUnlockCelebration(true, 8, latestUnlockUiRef.current.feeling);
         }
       }
     } else if (!isNowReady) {
@@ -1209,6 +1257,20 @@ export default function App() {
     }
   };
 
+  const handleNavigateToStep = (targetStep: WizardStep) => {
+    if (targetStep === 6 && queueStatus === 'drafting') {
+      const currentSignature = JSON.stringify(formData);
+      if (!lyricsText.trim() || lastFormSignatureRef.current !== currentSignature) {
+        const built = buildVariedSongText(formData, lastIndices);
+        setLyricsText(built.text);
+        setLastIndices({ verse: built.verseIndex, chorus: built.chorusIndex });
+        setPromptText(buildAiPrompt(formData));
+        lastFormSignatureRef.current = currentSignature;
+      }
+    }
+    setCurrentStep(targetStep);
+  };
+
   const handleShuffleLyrics = () => {
     const built = buildVariedSongText(formData, lastIndices);
     setLyricsText(built.text);
@@ -1227,6 +1289,7 @@ export default function App() {
       return;
     }
 
+    const alreadyEnteredPadlet = unlockedStep >= 7 || unlockedTurnIndex >= 6;
     const prevStudent = getStudentLabel(5, formData.groupSize, formData.studentNames);
     const nowMs = Date.now();
     const nextQueueStatus: QueueStatus = songRelease?.status === 'ready' ? 'ready' : 'submitted';
@@ -1280,9 +1343,9 @@ export default function App() {
 
       // Big Milestone 1: Submitted Song to Teacher Studio Queue
       triggerConfetti('grand_milestone');
-      if (v2SoundOn) playMilestoneFanfare(true);
+      if (v2SoundOn) playUnlockCelebration(true, 6, formData.feeling);
 
-      if (unlockedTurnIndex > 6) {
+      if (alreadyEnteredPadlet) {
         setCurrentTurnIndex(6);
         setUnlockedStep((prev) => (prev < 7 ? 7 : prev));
         setCurrentStep(7);
@@ -1516,7 +1579,11 @@ export default function App() {
           : 'bg-[#f7f7f5]'
       }`}
     >
-      <ThemedConfetti theme={confettiBurst.theme} burstKey={confettiBurst.key} />
+      <ThemedConfetti
+        theme={confettiBurst.theme}
+        burstKey={confettiBurst.key}
+        context={confettiContext}
+      />
 
       {/* Three-Zone Top Bar (V1 Studio & Teacher View only — removed in V2 Student View) */}
       {(!isV2 || viewMode === 'vault') && (
@@ -1542,7 +1609,7 @@ export default function App() {
                         key={s}
                         type="button"
                         disabled={!canJump}
-                        onClick={() => canJump && setCurrentStep(s)}
+                        onClick={() => canJump && handleNavigateToStep(s)}
                         className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors ${
                           isActive
                             ? uiTheme.headerNavActive
@@ -1841,7 +1908,7 @@ export default function App() {
                             onClick={handleBrandTap}
                             className="text-base sm:text-lg font-extrabold text-white leading-tight select-none cursor-default"
                           >
-                            Welcome to Bremen Song Studio!
+                            Welcome to the Bremen Song Studio!
                           </div>
                         </div>
                         {teacherButtonRevealed && (
@@ -1987,8 +2054,8 @@ export default function App() {
                       <SpeakButton
                         text={
                           formData.groupSize === 1
-                            ? 'You are writing a solo song as Student A. You will choose your Class, Group, and enter your name in Part 1 to begin.'
-                            : `Group of ${formData.groupSize} ready. Hand the device to Student A. Student A will choose your Class, Group, and enter everyone's names in Part 1, then pass the device to Student B.`
+                            ? 'You are writing a solo song as Student A. Choose your class, select your group, and enter your name in Part 1 to begin.'
+                            : `Group of ${formData.groupSize} ready. Hand the device to Student A. Student A will choose your class, select your group, and enter everyone's names in Part 1, then pass the device to Student B.`
                         }
                         settings={classroomSettings}
                         label="Read Aloud"
@@ -2021,8 +2088,8 @@ export default function App() {
                     </div>
                     <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
                       {formData.groupSize === 1
-                        ? 'Choose your Class, Group, and enter your name in Part 1 to start creating your song.'
-                        : "Student A will choose your Class, Group, and enter everyone's names in Part 1, then pass the device to Student B."}
+                        ? 'Choose your class, select your group, and enter your name in Part 1 to start creating your song.'
+                        : "Student A will choose your class, select your group, and enter everyone's names in Part 1, then pass the device to Student B."}
                     </p>
                   </div>
 
@@ -2052,7 +2119,7 @@ export default function App() {
                       <span>
                         {formData.groupSize === 1
                           ? 'OK — I Am Ready to Start!'
-                          : 'OK — Student A is Holding the Device'}
+                          : 'OK — Student A Is Holding the Device'}
                       </span>
                       <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">
                         Enter ↵
@@ -2071,7 +2138,7 @@ export default function App() {
                 <V2StoryJourneyBar
                   currentStep={currentStep}
                   unlockedStep={unlockedStep}
-                  onSelectStep={setCurrentStep}
+                  onSelectStep={handleNavigateToStep}
                   character={formData.character}
                   queueStatus={songRelease?.status === 'ready' ? 'ready' : queueStatus}
                   padletConfirmed={padletConfirmed}
@@ -2154,7 +2221,7 @@ export default function App() {
                           <button
                             type="button"
                             data-no-enter-advance="true"
-                            onClick={() => setCurrentStep(currentTurnDef.wizardStep)}
+                            onClick={() => handleNavigateToStep(currentTurnDef.wizardStep)}
                             className={`px-3 py-1.5 rounded-lg text-white text-xs font-semibold whitespace-nowrap ${uiTheme.primaryBtn}`}
                           >
                             Jump to Task {currentTurnIndex + 1}
@@ -2186,7 +2253,7 @@ export default function App() {
                     <button
                       type="button"
                       data-no-enter-advance="true"
-                      onClick={() => setCurrentStep(currentTurnDef.wizardStep)}
+                      onClick={() => handleNavigateToStep(currentTurnDef.wizardStep)}
                       className={`px-3 py-1.5 rounded-lg text-white text-xs font-bold whitespace-nowrap ${uiTheme.primaryBtn}`}
                     >
                       Jump to Stop {currentTurnDef.wizardStep}
@@ -2237,7 +2304,7 @@ export default function App() {
                       <span
                         className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold shrink-0 ${atmosphere.badgeBg}`}
                       >
-                        {formData.setting}
+                        {formatSettingLabel(formData.setting)}
                       </span>
                     )}
                   </div>
@@ -2250,13 +2317,13 @@ export default function App() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h1 className="text-2xl font-bold text-stone-900 text-balance">
-                            Who Is In Your Band?
+                            Who Is in Your Band?
                           </h1>
                           <SpeakButton
                             text={`Who is in your band? ${
                               formData.groupSize === 1
                                 ? `${currentStudentLabel}: Choose your class, group, and type your name below.`
-                                : `${currentStudentLabel}: Choose your class, group, and type everyone's name below.`
+                                : `${currentStudentLabel}: Choose your class, group, and type everyone's names below.`
                             }`}
                             settings={classroomSettings}
                             label="Read Aloud"
@@ -2265,7 +2332,7 @@ export default function App() {
                         <p className="text-sm text-stone-600 mt-1">
                           {formData.groupSize === 1
                             ? `${currentStudentLabel}: Choose your class, group, and type your name below.`
-                            : `${currentStudentLabel}: Choose your class, group, and type everyone's name below.`}
+                            : `${currentStudentLabel}: Choose your class, group, and type everyone's names below.`}
                         </p>
                       </div>
                       <button
@@ -2630,13 +2697,13 @@ export default function App() {
                           Pick Instruments, Genre &amp; Speed
                         </h1>
                         <SpeakButton
-                          text={`Pick Instruments, Genre and Speed. ${currentStudentLabel}: Pick up to 4 instruments, choose a genre and speed, then ask your teacher to unlock Part 4.`}
+                          text={`Pick Instruments, Genre and Speed. ${currentStudentLabel}: Pick up to 4 instruments, choose a genre and a speed, then ask your teacher to unlock Part 4.`}
                           settings={classroomSettings}
                           label="Read Aloud"
                         />
                       </div>
                       <p className="text-sm text-stone-600 mt-1">
-                        {currentStudentLabel}: Pick up to 4 instruments, choose a genre &amp; speed, then ask your teacher to unlock Part 4.
+                        {currentStudentLabel}: Pick up to 4 instruments, choose a genre and a speed, then ask your teacher to unlock Part 4.
                       </p>
                     </div>
 
@@ -2845,7 +2912,7 @@ export default function App() {
                         />
                       </div>
                       <p className="text-sm text-stone-600 mt-1">
-                        {currentStudentLabel}: Pick an action verb, describing word, and singing voice, then ask your teacher to unlock Part 5.
+                        {currentStudentLabel}: Pick an action verb, a describing word, and a singing voice, then ask your teacher to unlock Part 5.
                       </p>
                     </div>
 
@@ -2929,7 +2996,7 @@ export default function App() {
                           </span>
                           <p className="text-xs text-stone-500 mt-0.5">
                             Singers matched to {formData.character || 'your character'}
-                            {formData.setting ? ` · ${formData.setting}` : ''}
+                            {formData.setting ? ` · ${formatSettingLabel(formData.setting)}` : ''}
                           </p>
                         </div>
                         <SpeakButton
@@ -3178,7 +3245,7 @@ export default function App() {
                     <TeacherUnlockGate
                       step={5}
                       targetStep={6}
-                      targetLabel="Lyric Studio"
+                      targetLabel="the Lyric Studio"
                       alreadyEnteredNext={unlockedStep > 5}
                       teacherUnlocked={teacherUnlockedStep >= 6}
                       isWaiting={pendingUnlockStep >= 6 && teacherUnlockedStep < 6}
@@ -3268,7 +3335,7 @@ export default function App() {
                         <span>
                           {songRelease?.status === 'ready'
                             ? 'Great news! Your teacher finished creating your song — unlock Part 8 below after posting on Padlet!'
-                            : 'Sent to Teacher! While your teacher creates your song audio, post your lyrics on Padlet below.'}
+                            : 'Sent to your teacher! While your teacher creates your song audio, post your lyrics on Padlet below.'}
                         </span>
                       </div>
                     </div>
@@ -3416,7 +3483,7 @@ export default function App() {
                         <h1 className="text-2xl font-bold text-stone-900 text-balance">
                           {songRelease?.status === 'ready'
                             ? 'Listen to Your Finished Song!'
-                            : 'Waiting for Teacher to Create Your Song'}
+                            : 'Waiting for Your Teacher to Create Your Song'}
                         </h1>
                         <SpeakButton
                           text={
@@ -3672,21 +3739,25 @@ const TeacherUnlockGate: React.FC<TeacherUnlockGateProps> = ({
 }) => {
   const isReadyToContinue = alreadyEnteredNext || teacherUnlocked;
 
+  const displayLabel = targetLabel.startsWith('the ')
+    ? `${targetLabel.charAt(0).toUpperCase()}${targetLabel.slice(1)}`
+    : targetLabel;
+
   const buttonText = alreadyEnteredNext
-    ? `Go to ${targetLabel}`
+    ? `Go to ${displayLabel}`
     : teacherUnlocked
-    ? `${targetLabel} Unlocked! Tap to Continue`
+    ? `${displayLabel} Unlocked! Tap to Continue`
     : isWaiting
-    ? `Waiting for Teacher to Unlock ${targetLabel}...`
-    : `Ask Teacher to Unlock ${targetLabel}`;
+    ? `Waiting for Your Teacher to Unlock ${targetLabel}...`
+    : `Ask Your Teacher to Unlock ${targetLabel}`;
 
   const statusTitle = alreadyEnteredNext
-    ? `${targetLabel} is already unlocked!`
+    ? `${displayLabel} is already unlocked!`
     : teacherUnlocked
-    ? `Teacher unlocked ${targetLabel}!`
+    ? `Your teacher unlocked ${targetLabel}!`
     : isWaiting
-    ? `Waiting for Teacher Approval (Part ${step} → ${targetStep})`
-    : `Teacher Check-In Before ${targetLabel}`;
+    ? `Waiting for Your Teacher's Approval (Part ${step} → ${targetStep})`
+    : `Teacher Check-In Before ${displayLabel}`;
 
   const statusHelper = alreadyEnteredNext
     ? 'Tap Continue below whenever your group is ready.'
@@ -3694,7 +3765,7 @@ const TeacherUnlockGate: React.FC<TeacherUnlockGateProps> = ({
     ? 'Hooray! Tap the green button below to see who takes the next turn.'
     : isWaiting
     ? 'Keep this tablet open — as soon as your teacher clicks Unlock, this button turns bright green!'
-    : `Finished checking your answers on this page? Tap below so it lights up on your teacher's screen for unlocking.`;
+    : 'Finished checking your answers on this page? Tap below so your teacher can unlock the next part.';
 
   return (
     <div

@@ -4,7 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import type { GoogleGenAI as GoogleGenAIType } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -76,11 +76,24 @@ function getConfiguredApiKey(): string | null {
   return null;
 }
 
-function getGeminiClient(apiVersion?: string): GoogleGenAI | null {
+let genAiModulePromise: Promise<typeof import('@google/genai')> | null = null;
+
+function loadGenAi(): Promise<typeof import('@google/genai')> {
+  if (!genAiModulePromise) {
+    genAiModulePromise = import('@google/genai').catch((err) => {
+      genAiModulePromise = null;
+      throw err;
+    });
+  }
+  return genAiModulePromise;
+}
+
+async function getGeminiClient(apiVersion?: string): Promise<GoogleGenAIType | null> {
   const apiKey = getConfiguredApiKey();
   if (!apiKey) {
     return null;
   }
+  const { GoogleGenAI } = await loadGenAi();
   return new GoogleGenAI({
     apiKey,
     ...(apiVersion ? { apiVersion } : {}),
@@ -156,7 +169,7 @@ async function startServer() {
   });
 
   app.post('/api/tts', async (req, res) => {
-    const client = getGeminiClient('v1beta');
+    const client = await getGeminiClient('v1beta');
     if (!client) {
       res.status(400).json({ error: 'Gemini TTS is not configured.', fallbackToBrowser: true });
       return;
@@ -215,7 +228,7 @@ async function startServer() {
   });
 
   app.post('/api/generate-lyrics', async (req, res) => {
-    const ai = getGeminiClient();
+    const ai = await getGeminiClient();
     if (!ai) {
       res.status(400).json({
         error: 'No Gemini API key configured in Settings > Secrets. Use Test Mode for free offline template lyrics.',
@@ -319,6 +332,7 @@ async function startServer() {
               `(2 short punchy sing-along lines mentioning the music/instruments)`,
             ].join('\n');
 
+      const { ThinkingLevel } = await loadGenAi();
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
         contents: taskInstructions,
@@ -345,7 +359,7 @@ async function startServer() {
   });
 
   app.post('/api/generate-song', async (req, res) => {
-    const aiBeta = getGeminiClient('v1beta');
+    const aiBeta = await getGeminiClient('v1beta');
     if (!aiBeta) {
       res.status(400).json({
         error: 'No Gemini API key found in Settings > Secrets.',
@@ -382,7 +396,7 @@ async function startServer() {
       .filter(Boolean)
       .join('\n\n');
 
-    const streamLyria = async (client: GoogleGenAI) => {
+    const streamLyria = async (client: GoogleGenAIType) => {
       const responseStream = await client.models.generateContentStream({
         model: 'lyria-3-clip-preview',
         contents: fullPrompt,
@@ -418,7 +432,7 @@ async function startServer() {
       } catch (betaErr) {
         const raw = betaErr instanceof Error ? betaErr.message : String(betaErr);
         const isNotFound = raw.includes('404') || raw.toLowerCase().includes('not_found');
-        const aiAlpha = isNotFound ? getGeminiClient('v1alpha') : null;
+        const aiAlpha = isNotFound ? await getGeminiClient('v1alpha') : null;
         if (aiAlpha) {
           result = await streamLyria(aiAlpha);
         } else if (
@@ -426,6 +440,7 @@ async function startServer() {
           process.env.API_KEY !== 'MY_GEMINI_API_KEY' &&
           process.env.API_KEY !== process.env.GEMINI_API_KEY
         ) {
+          const { GoogleGenAI } = await loadGenAi();
           const fallbackClient = new GoogleGenAI({
             apiKey: process.env.API_KEY,
             apiVersion: 'v1beta',
@@ -464,22 +479,33 @@ async function startServer() {
   });
 
   const isProd = process.env.NODE_ENV === 'production';
+  let getViteServer: (() => Promise<import('vite').ViteDevServer>) | null = null;
+
   if (!isProd) {
-    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
-      createViteServer({
-        server: {
-          middlewareMode: true,
-          hmr: false,
-        },
-        appType: 'spa',
-      })
-    );
-    vitePromise.catch((err) => {
-      console.error('Failed to initialize Vite middleware:', err);
-    });
+    let vitePromise: Promise<import('vite').ViteDevServer> | null = null;
+    getViteServer = () => {
+      if (!vitePromise) {
+        vitePromise = import('vite')
+          .then(({ createServer: createViteServer }) =>
+            createViteServer({
+              server: {
+                middlewareMode: true,
+                hmr: false,
+              },
+              appType: 'spa',
+            })
+          )
+          .catch((err) => {
+            vitePromise = null;
+            throw err;
+          });
+      }
+      return vitePromise;
+    };
+
     app.use(async (req, res, next) => {
       try {
-        const vite = await vitePromise;
+        const vite = await getViteServer!();
         vite.middlewares(req, res, next);
       } catch (err) {
         next(err);
@@ -500,6 +526,13 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Song Generator server running on http://localhost:${PORT}`);
+    if (getViteServer) {
+      setImmediate(() => {
+        void getViteServer!().catch((err) => {
+          console.error('Failed to initialize Vite middleware:', err);
+        });
+      });
+    }
   });
 }
 

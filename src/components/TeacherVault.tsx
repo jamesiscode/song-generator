@@ -66,6 +66,7 @@ import {
 import {
   CLASS_OPTIONS,
   PADLET_URL,
+  formatSettingLabel,
   type GeneratedAudioResult,
   type SongFormData,
   type SongTempo,
@@ -2082,7 +2083,7 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
                           <div className="col-span-2 truncate">
                             <span className="text-slate-400">Place:</span>{' '}
                             <span className={touched.has('setting') ? 'font-semibold text-slate-900' : 'text-slate-400'}>
-                              {touched.has('setting') ? session.setting || '—' : '—'}
+                              {touched.has('setting') ? formatSettingLabel(session.setting) || '—' : '—'}
                             </span>
                           </div>
                           <div className="col-span-2 truncate">
@@ -2156,7 +2157,7 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
                           : session.queueStatus === 'ready'
                           ? 'Song Ready for Student'
                           : session.queueStatus === 'submitted'
-                          ? 'Submitted · Waiting Teacher'
+                          ? 'Submitted · Waiting for Teacher'
                           : session.queueStatus === 'generating'
                           ? 'Creating Track...'
                           : session.queueStatus === 'error'
@@ -2273,7 +2274,7 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
               <div><strong>1. Class / Group:</strong> {activeInspectedSession.studentClass || '—'} · {activeInspectedSession.groupName || '—'}</div>
               <div><strong>2. Students:</strong> {activeInspectedSession.groupMembers || '—'}</div>
               <div><strong>3. Character:</strong> {inspectedTouched.has('character') ? activeInspectedSession.character || '—' : '—'}</div>
-              <div><strong>4. Place:</strong> {inspectedTouched.has('setting') ? activeInspectedSession.setting || '—' : '—'}</div>
+              <div><strong>4. Place:</strong> {inspectedTouched.has('setting') ? formatSettingLabel(activeInspectedSession.setting) || '—' : '—'}</div>
               <div><strong>5. Mood:</strong> {inspectedTouched.has('feeling') ? activeInspectedSession.feeling || '—' : '—'}</div>
               <div><strong>6. Instruments:</strong> {activeInspectedSession.instruments?.length ? formatList(activeInspectedSession.instruments) : 'None yet'}</div>
               <div><strong>7. Genre:</strong> {inspectedTouched.has('genre') ? activeInspectedSession.genre || '—' : '—'}</div>
@@ -2510,8 +2511,8 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
                         ? 'Saving Changes...'
                         : 'Publishing Radio...'
                       : editingLoungeId
-                      ? `Save Lounge Changes (${selectedOrderedSubmissions.length} songs)`
-                      : `Create Radio Link (${selectedOrderedSubmissions.length} songs)`}
+                      ? `Save Lounge Changes (${selectedOrderedSubmissions.length} ${selectedOrderedSubmissions.length === 1 ? 'song' : 'songs'})`
+                      : `Create Radio Link (${selectedOrderedSubmissions.length} ${selectedOrderedSubmissions.length === 1 ? 'song' : 'songs'})`}
                   </button>
                 </div>
               </div>
@@ -2600,7 +2601,7 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
                               {lounge.title}
                             </div>
                             <div className="text-xs text-slate-600 font-mono tabular-nums">
-                              {lounge.targetClass === 'ALL' ? 'All Classes' : lounge.targetClass} · {lounge.trackCount} songs · {lounge.hideStudentNames ? 'Names Hidden' : 'Names Visible'} · {lounge.showLyrics === false ? 'Lyrics Hidden' : 'Lyrics Shown'} · {lounge.isActive ? 'Live' : 'Paused'}
+                              {lounge.targetClass === 'ALL' ? 'All Classes' : lounge.targetClass} · {lounge.trackCount} {lounge.trackCount === 1 ? 'song' : 'songs'} · {lounge.hideStudentNames ? 'Names Hidden' : 'Names Visible'} · {lounge.showLyrics === false ? 'Lyrics Hidden' : 'Lyrics Shown'} · {lounge.isActive ? 'Live' : 'Paused'}
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2729,7 +2730,7 @@ export const TeacherVault: React.FC<TeacherVaultProps> = ({
                           </h2>
                           <div className="text-xs text-slate-600">
                             {sub.character}
-                            {sub.setting ? ` · ${sub.setting}` : ''}
+                            {sub.setting ? ` · ${formatSettingLabel(sub.setting)}` : ''}
                             {' · '}
                             {sub.feeling} · {sub.genre}
                             {sub.tempo ? ` (${sub.tempo})` : ''}

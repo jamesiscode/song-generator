@@ -22,6 +22,7 @@ import {
   type MusicLoungeRecord,
 } from '../services/submissionsService';
 import type { ClassroomSettings } from '../utils/classroomSettings';
+import { formatSettingLabel } from '../types/song';
 import {
   formatList,
   formatSongDisplayName,
@@ -380,7 +381,7 @@ export const MusicLounge: React.FC<MusicLoungeProps> = ({
                       </div>
                       <div className="text-xs sm:text-sm text-stone-600">
                         {activeTrack.character}
-                        {activeTrack.setting ? ` · ${activeTrack.setting}` : ''}
+                        {activeTrack.setting ? ` · ${formatSettingLabel(activeTrack.setting)}` : ''}
                         {' · '}
                         {activeTrack.feeling} · {activeTrack.genre}
                         {activeTrack.instruments?.length ? ` · ${formatList(activeTrack.instruments)}` : ''}

@@ -205,7 +205,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
       ? 'You edited your song! Press "Update Teacher Copy" below so your teacher receives your latest changes.'
       : 'Your song has been submitted to your teacher! Continue to Part 7 to post on Padlet.'
     : lyricsConfirmed
-    ? `${currentStudentLabel}: Great editing! Press "Submit Song to Teacher" below so your teacher can create the music.`
+    ? `${currentStudentLabel}: Great editing! Press "Submit Song to Your Teacher" below so your teacher can create the music.`
     : `${currentStudentLabel}: Read and edit your group’s song lyrics together, then click Done Editing.`;
 
   return (
@@ -486,7 +486,7 @@ export const LyricDeveloperPanel: React.FC<LyricDeveloperPanelProps> = ({
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-base font-bold shadow-xs transition-colors"
           >
             <Send className="w-4 h-4" />
-            <span>{isSubmitting ? 'Sending to Teacher...' : 'Submit Song to Teacher'}</span>
+            <span>{isSubmitting ? 'Sending to Your Teacher...' : 'Submit Song to Your Teacher'}</span>
             <ArrowRight className="w-4 h-4" />
             {!isSubmitting && (
               <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/15 text-[11px] font-semibold">

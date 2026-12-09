@@ -138,6 +138,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
         </div>
         <button
           type="button"
+          data-no-enter-advance="true"
           onClick={() => setCollapsed((prev) => !prev)}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0"
         >

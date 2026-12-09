@@ -1,4 +1,10 @@
-import { GENRE_OPTIONS, getVocalStyleOptions, TEMPO_OPTIONS, type SongFormData } from '../types/song';
+import {
+  formatSettingLabel,
+  GENRE_OPTIONS,
+  getVocalStyleOptions,
+  TEMPO_OPTIONS,
+  type SongFormData,
+} from '../types/song';
 
 export function withArticle(phrase: string, capitalize = false): string {
   const trimmed = phrase.trim();
@@ -200,7 +206,7 @@ export function buildVariedSongText(
   const feeling = (data.feeling || 'Happy').toLowerCase();
   const action = (data.action || 'singing').toLowerCase();
   const adjective = (data.adjective || 'brave').toLowerCase();
-  const { gerundPhrase, infinitivePhrase } = normalizeActivityPhrase(data.detail);
+  const { gerundPhrase } = normalizeActivityPhrase(data.detail);
   const storyHook = data.storyHook.trim() || 'Together we are stronger!';
 
   const settingPair = SETTING_LINES[data.setting] ?? SETTING_LINES['On the Road to Bremen'];
@@ -213,17 +219,17 @@ export function buildVariedSongText(
   const verseTemplatesByMood: Record<MoodGroup, string[]> = {
     bright: [
       `${settingLine}\nHere comes ${withArticle(`${adjective} ${characterName}`, false)} ready to play!\nFeeling so ${feeling}, loving ${gerundPhrase},\n${capitalizeFirst(action)} loudly all along the way!`,
-      `${settingLine}\nLook at ${characterSubject}, ${adjective} and bright!\n${capitalizeFirst(gerundPhrase)} fills their heart with delight,\nFeeling ${feeling}, ${action} in the sun,\nMaking sweet music for everyone!`,
+      `${settingLine}\nLook at ${characterSubject}, ${adjective} and bright!\n${capitalizeFirst(gerundPhrase)} fills their heart with delight,\nFeeling ${feeling} and having loads of fun,\nMaking sweet music for everyone!`,
       `${settingLine}\nMeet ${characterSubject}, so ${adjective} and free,\nFeeling as ${feeling} as anyone can be!\nAll day ${pronounThey} dream of ${gerundPhrase},\n${capitalizeFirst(action)} happily near and far!`,
     ],
     brave: [
       `${settingLine}\n${capitalizeFirst(characterSubject)} stands tall, ${adjective} and bold,\nWith a story waiting to be told!\nFeeling ${feeling}, ${pronounThey} love ${gerundPhrase},\n${capitalizeFirst(action)} forward with head held high!`,
-      `${settingLine}\nNothing can stop ${characterSubject} today,\n${capitalizeFirst(adjective)} and ${feeling}, leading the way!\nReady ${infinitivePhrase} without any fear,\n${capitalizeFirst(action)} proudly so all can hear!`,
+      `${settingLine}\nNothing can stop ${characterSubject} today,\n${capitalizeFirst(adjective)} and ${feeling}, leading the way!\nReady for ${gerundPhrase} without any fear,\n${capitalizeFirst(action)} proudly so all can hear!`,
       `${settingLine}\nHear ${characterSubject}, ${adjective} and strong,\nFeeling so ${feeling} and marching along!\nAlways dreaming of ${gerundPhrase},\n${capitalizeFirst(action)} together beneath the sky!`,
     ],
     spooky: [
       `${settingLine}\nShadows are creeping, look who is there,\n${withArticle(`${adjective} ${characterName}`, true)} with a ${feeling} stare!\nEven when ${gerundPhrase} is on their mind,\n${capitalizeFirst(action)} slowly, what will they find?`,
-      `${settingLine}\nListen closely in the quiet night,\n${capitalizeFirst(characterSubject)} feels ${feeling} in the dim moonlight!\nNo time ${infinitivePhrase} right here right now,\n${capitalizeFirst(action)} past the trees somehow!`,
+      `${settingLine}\nListen closely in the quiet night,\n${capitalizeFirst(characterSubject)} feels ${feeling} in the dim moonlight!\nNo time for ${gerundPhrase} right here, right now,\n${capitalizeFirst(action)} past the trees somehow!`,
       `${settingLine}\nWho is that ${adjective} ${characterName} creeping near?\nFeeling a little bit ${feeling} out here!\nRemembering ${gerundPhrase} keeps spirits high,\nWhile ${action} softly under the sky!`,
     ],
     gentle: [
@@ -523,7 +529,7 @@ export function buildAiPrompt(data: SongFormData): string {
   const action = (data.action || 'singing').toLowerCase();
   const adjective = (data.adjective || 'brave').toLowerCase();
   const detail = data.detail.trim().toLowerCase() || 'making music with friends';
-  const setting = (data.setting || 'On the Road to Bremen').toLowerCase();
+  const setting = (formatSettingLabel(data.setting) || 'On the Road to Bremen').toLowerCase();
   const instruments = data.instruments.map((i) => i.toLowerCase());
 
   const styleDesc = genreInfo?.lyriaStyle ?? `${data.genre || 'pop'} style`;

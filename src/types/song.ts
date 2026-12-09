@@ -102,7 +102,7 @@ export const TURN_TASKS: readonly TurnTaskDefinition[] = [
     wizardStep: 3,
     subTask: 'band_style_speed',
     title: 'Pick Instruments, Genre & Speed',
-    instruction: 'Pick up to 4 instruments, choose a musical genre and speed, then ask your teacher to unlock Part 4!',
+    instruction: 'Pick up to 4 instruments, choose a musical genre and a speed, then ask your teacher to unlock Part 4!',
   },
   {
     turnIndex: 3,
@@ -116,7 +116,7 @@ export const TURN_TASKS: readonly TurnTaskDefinition[] = [
     wizardStep: 5,
     subTask: 'details_and_title',
     title: 'Add Activity, Chorus Hook & Song Title',
-    instruction: 'Tell what your character loves doing, pick a chorus hook, choose a song title, and ask your teacher to unlock Lyric Studio!',
+    instruction: 'Tell what your character loves doing, pick a chorus hook, choose a song title, and ask your teacher to unlock the Lyric Studio!',
   },
   {
     turnIndex: 5,
@@ -160,6 +160,11 @@ export const SETTING_OPTIONS = [
   { value: 'At the Robbers Cottage', label: "At the Robbers' Cottage", hint: 'Peeking through the glowing window' },
   { value: 'On Stage in Bremen', label: 'On Stage in Bremen', hint: 'Performing as famous town musicians' },
 ] as const;
+
+export function formatSettingLabel(setting: string): string {
+  if (!setting) return '';
+  return SETTING_OPTIONS.find((opt) => opt.value === setting)?.label ?? setting;
+}
 
 export const FEELING_OPTIONS = [
   { value: 'Happy', label: 'Happy', hint: 'Bright, sunny & bouncy' },
@@ -385,14 +390,15 @@ const CHARACTER_VOCAL_CUSTOMIZATIONS: Record<
 
 export function getVocalStyleOptions(character: string, setting: string): VocalStyleOption[] {
   const charMeta = CHARACTER_VOCAL_CUSTOMIZATIONS[character];
-  const settingLower = (setting || 'On the Road to Bremen').toLowerCase();
+  const settingDisplay = formatSettingLabel(setting) || 'On the Road to Bremen';
+  const settingLower = settingDisplay.toLowerCase();
 
   return VOCAL_STYLE_OPTIONS.map((opt) => {
     if (opt.value === 'Character Solo' && charMeta) {
       return {
         value: 'Character Solo',
         label: charMeta.soloLabel,
-        hint: `${charMeta.soloHint} (${setting || 'Bremen'})`,
+        hint: `${charMeta.soloHint} (${formatSettingLabel(setting) || 'Bremen'})`,
         lyriaDesc: `${charMeta.soloLyria} Set ${settingLower}.`,
       };
     }
