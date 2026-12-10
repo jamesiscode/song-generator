@@ -90,6 +90,8 @@ import {
   getOrCreateResumeCode,
   getOrCreateTabletClaimToken,
   getOrCreateTabletSessionId,
+  hasCachedClassroomGlobalConfig,
+  loadCachedClassroomGlobalConfig,
   loadDraftFromCloudByCode,
   rotateResumeCode,
   rotateTabletClaimToken,
@@ -241,8 +243,11 @@ export default function App() {
   const [classroomSettings, setClassroomSettings] = useState<ClassroomSettings>(() =>
     loadClassroomSettings()
   );
-  const [cloudConfig, setCloudConfig] = useState<ClassroomGlobalConfig>(
-    DEFAULT_CLASSROOM_GLOBAL_CONFIG
+  const [cloudConfig, setCloudConfig] = useState<ClassroomGlobalConfig>(() =>
+    loadCachedClassroomGlobalConfig()
+  );
+  const [cloudConfigReady, setCloudConfigReady] = useState<boolean>(() =>
+    hasCachedClassroomGlobalConfig()
   );
   const [confettiBurst, setConfettiBurst] = useState<{
     theme: ConfettiTheme | null;
@@ -530,8 +535,14 @@ export default function App() {
 
   // Listen for Teacher Mode global settings (V1/V2, sound effects, Continue Saved Song gate, resetAll nonce)
   useEffect(() => {
-    return subscribeToClassroomGlobalConfig((cfg) => {
+    const failsafeTimer = window.setTimeout(() => {
+      setCloudConfigReady(true);
+    }, 450);
+
+    const unsubscribe = subscribeToClassroomGlobalConfig((cfg) => {
+      window.clearTimeout(failsafeTimer);
       setCloudConfig(cfg);
+      setCloudConfigReady(true);
       if (loungeId) return;
 
       const serverNonce = cfg.resetNonce;
@@ -558,6 +569,11 @@ export default function App() {
         performFullReset({ returnToWizard: false, revertSettings: true });
       }
     });
+
+    return () => {
+      window.clearTimeout(failsafeTimer);
+      unsubscribe();
+    };
   }, [loungeId]);
 
   useEffect(() => {
@@ -1568,6 +1584,14 @@ export default function App() {
     );
   }
 
+  if (!loungeId && !cloudConfigReady) {
+    return (
+      <div className="min-h-[100dvh] bg-[#f7f7f5] flex items-center justify-center p-6">
+        <div className="w-8 h-8 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" aria-label="Loading studio" />
+      </div>
+    );
+  }
+
   return (
     <div
       ref={topAnchorRef}
@@ -1896,6 +1920,9 @@ export default function App() {
                       <img
                         src={STORY_ROAD_IMAGE}
                         alt="The Town Musicians of Bremen walking together along the forest road toward Bremen Town"
+                        loading="eager"
+                        decoding="sync"
+                        fetchPriority="high"
                         referrerPolicy="no-referrer"
                         className="w-full h-28 sm:h-36 object-cover object-center"
                       />
@@ -2161,6 +2188,9 @@ export default function App() {
                   <img
                     src={STUDIO_HERO_IMAGE}
                     alt="The Town Musicians of Bremen performing together in a warm music studio"
+                    loading="eager"
+                    decoding="sync"
+                    fetchPriority="high"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-28 sm:h-36 lg:h-44 object-cover"

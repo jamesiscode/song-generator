@@ -228,6 +228,55 @@ const SESSION_CREATED_KEY = 'ymtcps_tablet_session_created_v1';
 const CLAIM_TOKEN_KEY = 'ymtcps_tablet_claim_token_v1';
 const RESUME_CODE_KEY = 'ymtcps_tablet_resume_code_v1';
 const LAST_RESET_NONCE_KEY = 'ymtcps_last_reset_nonce_v1';
+const GLOBAL_CONFIG_CACHE_KEY = 'ymtcps_classroom_global_config_v1';
+
+export function hasCachedClassroomGlobalConfig(): boolean {
+  try {
+    return Boolean(localStorage.getItem(GLOBAL_CONFIG_CACHE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export function loadCachedClassroomGlobalConfig(): ClassroomGlobalConfig {
+  try {
+    const raw = localStorage.getItem(GLOBAL_CONFIG_CACHE_KEY);
+    if (!raw) return DEFAULT_CLASSROOM_GLOBAL_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<ClassroomGlobalConfig>;
+    return {
+      resetNonce: 0,
+      uiVersion: parsed.uiVersion === 'v2' ? 'v2' : 'v1',
+      uiTheme:
+        parsed.uiTheme === 'ocean' ||
+        parsed.uiTheme === 'sunset' ||
+        parsed.uiTheme === 'studio' ||
+        parsed.uiTheme === 'storybook'
+          ? parsed.uiTheme
+          : 'storybook',
+      v2SoundEffects: typeof parsed.v2SoundEffects === 'boolean' ? parsed.v2SoundEffects : true,
+      allowContinueSavedSong:
+        typeof parsed.allowContinueSavedSong === 'boolean' ? parsed.allowContinueSavedSong : false,
+    };
+  } catch {
+    return DEFAULT_CLASSROOM_GLOBAL_CONFIG;
+  }
+}
+
+function saveCachedClassroomGlobalConfig(cfg: ClassroomGlobalConfig): void {
+  try {
+    localStorage.setItem(
+      GLOBAL_CONFIG_CACHE_KEY,
+      JSON.stringify({
+        uiVersion: cfg.uiVersion,
+        uiTheme: cfg.uiTheme,
+        v2SoundEffects: cfg.v2SoundEffects,
+        allowContinueSavedSong: cfg.allowContinueSavedSong,
+      })
+    );
+  } catch {
+    // Ignore storage issues
+  }
+}
 
 // Module-level session Blob URL cache so replays/loops/lounges never re-read audio chunks from Firestore
 const releaseAudioBlobCache = new Map<string, string>();
@@ -447,13 +496,15 @@ export function subscribeToClassroomGlobalConfig(
       const allowContinueSavedSong =
         typeof data.allowContinueSavedSong === 'boolean' ? data.allowContinueSavedSong : false;
 
-      onConfig({
+      const nextConfig: ClassroomGlobalConfig = {
         resetNonce,
         uiVersion,
         uiTheme,
         v2SoundEffects,
         allowContinueSavedSong,
-      });
+      };
+      saveCachedClassroomGlobalConfig(nextConfig);
+      onConfig(nextConfig);
     },
     (error) => {
       console.warn('Classroom config listener error:', error.message);

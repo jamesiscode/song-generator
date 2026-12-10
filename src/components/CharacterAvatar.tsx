@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import studioHeroBremen from '../assets/images/studio_hero_bremen_1796377435148.jpg';
-import charDonkey from '../assets/images/char_donkey_1796377436352.jpg';
-import charDog from '../assets/images/char_dog_1796377434376.jpg';
-import charCat from '../assets/images/char_cat_1796377434967.jpg';
-import charRooster from '../assets/images/char_rooster_1796377435670.jpg';
-import charRobber from '../assets/images/char_robber_1796711486412.jpg';
-import charFarmer from '../assets/images/char_farmer_1796711488909.jpg';
-import charMaster from '../assets/images/char_master_1796711490566.jpg';
-import charMistress from '../assets/images/char_mistress_1796711489863.jpg';
-import loungeBremenStage from '../assets/images/lounge_bremen_stage_1796711489869.jpg';
-import bremenStoryRoad from '../assets/images/bremen_story_road_1796711490657.jpg';
+import studioHeroBremen from '../assets/images/studio_hero_bremen_1796377435148.webp';
+import charDonkey from '../assets/images/char_donkey_1796377436352.webp';
+import charDog from '../assets/images/char_dog_1796377434376.webp';
+import charCat from '../assets/images/char_cat_1796377434967.webp';
+import charRooster from '../assets/images/char_rooster_1796377435670.webp';
+import charRobber from '../assets/images/char_robber_1796711486412.webp';
+import charFarmer from '../assets/images/char_farmer_1796711488909.webp';
+import charMaster from '../assets/images/char_master_1796711490566.webp';
+import charMistress from '../assets/images/char_mistress_1796711489863.webp';
+import loungeBremenStage from '../assets/images/lounge_bremen_stage_1796711489869.webp';
+import bremenStoryRoad from '../assets/images/bremen_story_road_1796711490657.webp';
 
 export const STUDIO_HERO_IMAGE = studioHeroBremen;
 export const LOUNGE_STAGE_IMAGE = loungeBremenStage;
@@ -27,6 +27,49 @@ const CHARACTER_IMAGES: Record<string, string> = {
   Mistress: charMistress,
 };
 
+// Warm critical first-screen hero assets immediately on module evaluation, then
+// warm remaining character portraits & lounge artwork right after first paint.
+let assetsWarmed = false;
+function warmArtworkCache(): void {
+  if (assetsWarmed || typeof window === 'undefined') return;
+  assetsWarmed = true;
+
+  const head = document.head;
+  if (head) {
+    [bremenStoryRoad, studioHeroBremen].forEach((href) => {
+      if (!head.querySelector(`link[rel="preload"][href="${href}"]`)) {
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.href = href;
+        link.setAttribute('fetchpriority', 'high');
+        head.appendChild(link);
+      }
+    });
+  }
+
+  const warmSrc = (src: string) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  };
+
+  warmSrc(bremenStoryRoad);
+  warmSrc(studioHeroBremen);
+
+  const warmRest = () => {
+    Object.values(CHARACTER_IMAGES).forEach(warmSrc);
+    warmSrc(loungeBremenStage);
+  };
+  const win = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(warmRest);
+  } else {
+    globalThis.setTimeout(warmRest, 250);
+  }
+}
+warmArtworkCache();
+
 interface CharacterVisualProps {
   character: string;
   className?: string;
@@ -42,6 +85,8 @@ export const CharacterAvatar: React.FC<CharacterVisualProps> = ({ character, cla
         <img
           src={src}
           alt={character}
+          loading="eager"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover"

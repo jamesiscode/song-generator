@@ -85,6 +85,9 @@ export const V2StoryJourneyBar: React.FC<V2StoryJourneyBarProps> = ({
         <img
           src={STORY_ROAD_IMAGE}
           alt="Bremen Adventure Song Journey"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center opacity-85"
         />

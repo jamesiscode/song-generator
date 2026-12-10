@@ -256,6 +256,8 @@ export const MusicLounge: React.FC<MusicLoungeProps> = ({
             <img
               src={LOUNGE_STAGE_IMAGE}
               alt="Bremen Town Square Concert Stage"
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"
             />
